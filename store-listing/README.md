@@ -4,7 +4,7 @@ Edit `en-US/listing.json` for store copy. The active artwork is defined in `gall
 
 ## The design
 
-The set is built as one panorama, like the strongest Play listings: one canvas gradient runs under every card, and giant Material 3 Expressive shapes (four-leaf clover, cookie, flower, sunny) about one and a half cards wide sit across the seams. `theme.js` lays both out in card widths across the whole gallery and each card renders its own window, so colors and edges meet exactly at every seam. Devices take about two thirds of the width, leaving room for the shapes, and run off the bottom edge.
+The set is built as one panorama, like the strongest Play listings: one canvas gradient runs under every card, and giant Material 3 Expressive shapes (four-leaf clover, cookie, flower, sunny) about one and a half cards wide sit across the seams. `theme.ts` lays both out in card widths across the whole gallery and each card renders its own window, so colors and edges meet exactly at every seam. Devices take about two thirds of the width, leaving room for the shapes, and run off the bottom edge.
 
 Each card makes one point: a bold, rounded Google Sans Flex headline with an indigo highlighted phrase (`*phrase*` in `<locale>/copy.json`) and one short supporting line, in the same ink on every card.
 
@@ -15,7 +15,7 @@ The artwork runs on [Screenshot Studio](https://github.com/bernaferrari/screensh
 - `studio.json`: app name, locales, contact-sheet names.
 - `profiles.json`: export canvases, native capture sizes, Android densities, and device frame per gallery.
 - `theme.css`: typography, colors, framing, and phone/tablet/desktop compositions.
-- `theme.js`: the panorama gradient and Material 3 shapes.
+- `theme.ts`: the panorama gradient and Material 3 shapes.
 - `gallery.json`: shared story order, capture paths (relative to each locale’s `raw/`), callouts, and export filenames.
 - `<locale>/copy.json`: headlines and supporting copy; the reference is `en-US/copy.json`.
 - `en-US/gallery-contact-sheet.jpg`, `gallery-tablet7.jpg`, `gallery-tablet10.jpg`, `gallery-desktop.jpg`: joined overviews.
@@ -25,7 +25,7 @@ Artwork uses a bundled Latin subset of [Google Sans Flex](https://github.com/goo
 ## Edit and export
 
 1. Replace the relevant JPEG in `en-US/raw/` with a current native capture. All app data in these captures is simulated example data.
-2. Edit `<locale>/copy.json` for words, `gallery.json` for layout and order, and `theme.css` or `theme.js` for composition. Each image must stand on its own as well as belonging to the set.
+2. Edit `<locale>/copy.json` for words, `gallery.json` for layout and order, and `theme.css` or `theme.ts` for composition. Each image must stand on its own as well as belonging to the set.
 3. Run `npx screenshot-studio studio --open` (it opens `http://127.0.0.1:8790/store-listing/studio/`) to review every gallery live, joined edge to edge or spaced like Play.
 4. Run `npx screenshot-studio export`. It serves the repository itself, waits for fonts and images, and fails if a capture has the wrong aspect ratio, copy or callouts leave the canvas, a headline overflows, copy overlaps the app, or any request fails. Device frames intentionally run off the canvas. It also writes the contact sheets.
 5. Run `python3 store-listing/prepare.py` with Pillow, then `python3 scripts/refresh_readme_assets.py` and `python3 scripts/refresh_readme_assets.py --check`. This validates the 21 active images and updates README provenance.
@@ -50,7 +50,7 @@ npx screenshot-studio recapture de-DE --no-build
 python3 scripts/record_android_capture_provenance.py --serial emulator-5578 --locale en-US
 ```
 
-The scene tour is `capture.tour.mjs`, run by Screenshot Studio for every language, profile and theme: in light, every capture `gallery.json` uses (`<profile>/<scene>.png`: signal, channels, channel advice, rooms, coverage, router, devices, appearance on the phone; channels, rooms, coverage and appearance on tablets) and the moving history; in dark, the phone settings for the README (English only). The studio sets the emulator up (display size and density, demo-mode status bar at 9:41 and 84% battery, gesture navigation, the app language), saves each screen with its `.nodes.json` layout map, and restores everything afterwards, even after a failure. Run it alone with `npx screenshot-studio tour [--profile phone] [--locale de-DE] [--only channels,rooms]`. It only runs on an emulator, never a physical phone.
+The scene tour is `capture.tour.ts`, run by Screenshot Studio for every language, profile and theme: in light, every capture `gallery.json` uses (`<profile>/<scene>.png`: signal, channels, channel advice, rooms, coverage, router, devices, appearance on the phone; channels, rooms, coverage and appearance on tablets) and the moving history; in dark, the phone settings for the README (English only). The studio sets the emulator up (display size and density, demo-mode status bar at 9:41 and 84% battery, gesture navigation, the app language), saves each screen with its `.nodes.json` layout map, and restores everything afterwards, even after a failure. Run it alone with `npx screenshot-studio tour [--profile phone] [--locale de-DE] [--only channels,rooms]`. It only runs on an emulator, never a physical phone.
 
 | Layout | Capture pixels | Android density | Logical size |
 | --- | --- | --- | --- |

@@ -4,11 +4,11 @@
 // first scan replays an example walk through a weak spot in one go. `npx screenshot-studio recapture` builds and installs it,
 // runs this for every language and device size, exports, and refreshes the README images.
 // Alone: npx screenshot-studio tour [--profile phone] [--locale de-DE] [--only channels,rooms]
+import type {Tour, TourDevice} from 'screenshot-studio';
 
-const phone = d => d.profile === 'phone';
-const networks = async d => { await d.tap('Networks'); await d.tap('2\\.4 GHz, 18 networks'); };
+const phone = (d: TourDevice) => d.profile === 'phone';
+const networks = async (d: TourDevice) => { await d.tap('Networks'); await d.tap('2\\.4 GHz, 18 networks'); };
 
-/** @type {import('screenshot-studio').Tour} */
 export default {
   app: 'com.bernaferrari.wifiweakspot.screenshots',
   activity: 'com.bernaferrari.wifiweakspot.android.MainActivity',
@@ -57,4 +57,4 @@ export default {
       'appearance-dark': d => phone(d) && d.locale === d.defaultLocale ? d.tap('Settings') : false,
     },
   },
-};
+} satisfies Tour;

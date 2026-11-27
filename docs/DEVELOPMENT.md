@@ -57,7 +57,7 @@ python3 scripts/check_bidi.py
 
 Screenshot Studio comes from the `screenshot-studio` package (`npx screenshot-studio …`, run in the repository); `store-listing/` keeps only this app's words, look and captures. App-specific config is `store-listing/studio.json`; details are in [store-listing/README.md](../store-listing/README.md).
 
-- The `screenshots` build type (`./gradlew :androidApp:assembleScreenshots`, package `com.bernaferrari.wifiweakspot.screenshots`) is a release-configured build with in-memory settings, sample networks and saved example room readings. It never scans real networks. The scene tour is `store-listing/capture.tour.mjs`.
+- The `screenshots` build type (`./gradlew :androidApp:assembleScreenshots`, package `com.bernaferrari.wifiweakspot.screenshots`) is a release-configured build with in-memory settings, sample networks and saved example room readings. It never scans real networks. The scene tour is `store-listing/capture.tour.ts`.
 - `npx screenshot-studio recapture` builds, installs and captures on the dedicated emulator `CAPTURE_SERIAL` (default `emulator-5578`, never a personal phone), exports every language, then refreshes the README images. Useful flags: a locale such as `en-US`, `--profile phone`, `--no-build`, `--no-capture`.
 - Export only: `npx screenshot-studio export --locale en-US`. Live editor: `npx screenshot-studio studio --open` (`http://127.0.0.1:8790/store-listing/studio/`).
 - Desktop artwork comes from the web demo: `scripts/capture_desktop_screenshots.cjs` (see the store-listing README).
