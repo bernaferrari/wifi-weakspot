@@ -18,9 +18,12 @@ internal fun sameLanConnection(first: NetworkStatus, second: NetworkStatus): Boo
 
 /** Use the actual answering port, including alternate web interfaces. */
 internal fun deviceWebUrl(host: String, ports: List<Int>, router: Boolean = false): String? {
+    val cleanHost = host.trim()
+    if (cleanHost.isEmpty()) return null
+    val formattedHost = if (':' in cleanHost && !cleanHost.startsWith("[")) "[$cleanHost]" else cleanHost
     val http = listOf(80, 8080, 8000).firstOrNull { it in ports }
     val https = listOf(443, 8443).firstOrNull { it in ports }
-    val port = http ?: https ?: return if (router) "http://$host" else null
+    val port = http ?: https ?: return if (router) "http://$formattedHost" else null
     val secure = http == null
-    return "${if (secure) "https" else "http"}://$host${if (port == 80 || port == 443) "" else ":$port"}"
+    return "${if (secure) "https" else "http"}://$formattedHost${if (port == 80 || port == 443) "" else ":$port"}"
 }

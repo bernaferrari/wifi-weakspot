@@ -53,4 +53,12 @@ class SignalQualityTest {
         assertEquals(1f, SignalQuality.fraction(-20))
         assertEquals(0.5f, SignalQuality.fraction(-65), 0.001f)
     }
+
+    @Test
+    fun nonFiniteRssiYieldsZeroPercent() {
+        assertEquals(0f, SignalQuality.percentage(Float.NaN))
+        assertEquals(0f, SignalQuality.percentage(Float.POSITIVE_INFINITY))
+        assertEquals(0f, SignalQuality.percentage(Float.NEGATIVE_INFINITY))
+    }
+
 }

@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -76,7 +77,7 @@ fun LanDeviceDetailScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val platform: PlatformActions = koinInject()
-    var showRename by remember { mutableStateOf(false) }
+    var showRename by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(ip) { viewModel.loadDevice(ip) }
@@ -209,7 +210,7 @@ fun LanDeviceDetailScreen(
         }
     }
     if (showRename && current != null) {
-        var name by remember { mutableStateOf(current.customName.orEmpty()) }
+        var name by rememberSaveable(current.ipAddress) { mutableStateOf(current.customName.orEmpty()) }
         AlertDialog(
             onDismissRequest = { showRename = false },
             title = { Text(strings.tools.renameDeviceTitle) },

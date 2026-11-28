@@ -3,6 +3,7 @@
 package com.bernaferrari.wifiweakspot.feature.lan
 
 import com.bernaferrari.wifiweakspot.core.designsystem.exceptBottom
+import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -136,6 +137,7 @@ fun LanScreen(
             onRefresh = { haptics.click(); viewModel.startScan() },
             modifier = Modifier.padding(padding.exceptBottom())
         ) {
+            val reduceMotion = LocalReduceMotion.current
             val yourNetwork = strings.common.yourNetwork
             val otherDevices = strings.tools.otherDevicesGroup(others.size)
             val footer = strings.tools.noDevicesFoundSubtitle
@@ -147,7 +149,7 @@ fun LanScreen(
                     ScanStatus(
                         scanning = isScanning,
                         progress = progress,
-                        modifier = Modifier.animateItem().padding(bottom = 8.dp)
+                        modifier = (if (reduceMotion) Modifier else Modifier.animateItem()).padding(bottom = 8.dp)
                     )
                 }
                 val error = uiState as? LanUiState.Error
@@ -169,11 +171,12 @@ fun LanScreen(
                         )
                     }
                 }
-                deviceGroup(yourNetwork, home, isScanning, onDeviceClick = { haptics.click(); onDeviceClick(it) })
+                deviceGroup(yourNetwork, home, isScanning, reduceMotion, onDeviceClick = { haptics.click(); onDeviceClick(it) })
                 deviceGroup(
                     if (others.isEmpty()) null else otherDevices,
                     others,
                     isScanning,
+                    reduceMotion,
                     onDeviceClick = { haptics.click(); onDeviceClick(it) }
                 )
                 if (quiet.isNotEmpty()) {
@@ -182,10 +185,10 @@ fun LanScreen(
                             count = quiet.size,
                             expanded = showQuiet,
                             onToggle = { haptics.light(); showQuiet = !showQuiet },
-                            modifier = Modifier.animateItem().padding(top = 16.dp)
+                            modifier = (if (reduceMotion) Modifier else Modifier.animateItem()).padding(top = 16.dp)
                         )
                     }
-                    if (showQuiet) deviceGroup(null, quiet, isScanning, onDeviceClick = { haptics.click(); onDeviceClick(it) })
+                    if (showQuiet) deviceGroup(null, quiet, isScanning, reduceMotion, onDeviceClick = { haptics.click(); onDeviceClick(it) })
                 }
                 if (shown.isNotEmpty()) {
                     item(key = "footer") {
@@ -193,7 +196,7 @@ fun LanScreen(
                             footer,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.animateItem().padding(start = 8.dp, end = 8.dp, top = 20.dp)
+                            modifier = (if (reduceMotion) Modifier else Modifier.animateItem()).padding(start = 8.dp, end = 8.dp, top = 20.dp)
                         )
                     }
                 }
@@ -202,7 +205,7 @@ fun LanScreen(
     }
 }
 
-private fun LazyListScope.deviceGroup(title: String?, devices: List<ShownDevice>, scanning: Boolean, onDeviceClick: (String) -> Unit) {
+private fun LazyListScope.deviceGroup(title: String?, devices: List<ShownDevice>, scanning: Boolean, reduceMotion: Boolean, onDeviceClick: (String) -> Unit) {
     if (devices.isEmpty()) return
     title?.let {
         item(key = "title-${devices.first().device.ipAddress}") {
@@ -210,7 +213,7 @@ private fun LazyListScope.deviceGroup(title: String?, devices: List<ShownDevice>
                 it,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.animateItem().padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
+                modifier = (if (reduceMotion) Modifier else Modifier.animateItem()).padding(start = 8.dp, top = 16.dp, bottom = 8.dp)
             )
         }
     }
@@ -219,7 +222,7 @@ private fun LazyListScope.deviceGroup(title: String?, devices: List<ShownDevice>
             shown = shown,
             stale = scanning,
             onClick = { onDeviceClick(shown.device.ipAddress) },
-            modifier = Modifier.animateItem().padding(top = if (index == 0) 0.dp else 2.dp),
+            modifier = (if (reduceMotion) Modifier else Modifier.animateItem()).padding(top = if (index == 0) 0.dp else 2.dp),
             shape = segmentedShape(index, devices.size)
         )
     }

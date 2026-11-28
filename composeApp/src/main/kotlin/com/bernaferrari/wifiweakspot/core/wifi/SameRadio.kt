@@ -25,9 +25,13 @@ fun List<WifiNetwork>.competitorsOf(bssid: String?, frequency: Int): List<WifiNe
     filterNot { bssid != null && (it.bssid.equals(bssid, ignoreCase = true) || it.isSiblingOf(bssid, frequency)) }
 
 private fun macBytes(mac: String): List<Int>? {
+    if (mac.equals("00:00:00:00:00:00", ignoreCase = true) || mac.equals("02:00:00:00:00:00", ignoreCase = true)) return null
     val parts = mac.split(':')
     if (parts.size != 6) return null
-    return parts.map { it.toIntOrNull(16) ?: return null }
+    return parts.map {
+        if (it.length != 2) return null
+        (it.toIntOrNull(16) ?: return null).takeIf { value -> value in 0..0xFF } ?: return null
+    }
 }
 
 /** One physical radio and every network name it broadcasts. */

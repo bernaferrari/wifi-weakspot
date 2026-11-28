@@ -41,8 +41,11 @@ class AndroidPortScanner : PortScanner {
     }
 
     override suspend fun scanPorts(host: String, ports: List<Int>): PortScanResult = withContext(Dispatchers.IO) {
-        require(ports.isNotEmpty() && ports.all { it in 1..65535 }) { "Ports must be between 1 and 65535." }
-        val address = java.net.InetAddress.getByName(host)
+        val cleanHost = host.trim()
+        require(cleanHost.isNotBlank()) { "Host must not be blank." }
+        val uniquePorts = ports.distinct()
+        require(uniquePorts.isNotEmpty() && uniquePorts.all { it in 1..65535 }) { "Ports must be between 1 and 65535." }
+        val address = java.net.InetAddress.getByName(cleanHost)
         val start = System.nanoTime()
         val semaphore = Semaphore(16)
         val completed = AtomicInteger(0)
@@ -55,13 +58,14 @@ class AndroidPortScanner : PortScanner {
                 try { awaitCancellation() } finally { if (!finished.get()) cancel() }
             }
             try {
-                val scanned = ports.map { port ->
+                val scanned = uniquePorts.map { port ->
                     async {
                         semaphore.withPermit {
                             if (isCancelled) throw CancellationException("Port scan cancelled")
                             val socket = Socket()
                             activeSockets.add(socket)
                             try {
+                                if (isCancelled) throw CancellationException("Port scan cancelled")
                                 socket.connect(InetSocketAddress(address, port), 350)
                                 PortResult(port, PortStatus.OPEN, getServiceName(port), null)
                             } catch (cancelled: CancellationException) {
@@ -75,7 +79,7 @@ class AndroidPortScanner : PortScanner {
                                     socket.close()
                                 } catch (_: Exception) {
                                 }
-                                _progress.value = completed.incrementAndGet() / ports.size.toFloat()
+                                _progress.value = completed.incrementAndGet() / uniquePorts.size.toFloat()
                             }
                         }
                     }
@@ -89,7 +93,7 @@ class AndroidPortScanner : PortScanner {
 
         if (isCancelled) throw CancellationException("Port scan cancelled")
         PortScanResult(
-            host = host,
+            host = cleanHost,
             ports = results.filterNotNull().sortedBy { it.port },
             scanType = "TCP Connect",
             durationMs = (System.nanoTime() - start) / 1_000_000

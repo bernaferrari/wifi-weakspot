@@ -226,7 +226,6 @@ fun SignalHistoryGraph(
             drawSignalAxis(s.axisSignal, plot, measurer, labelStyle.copy(color = scheme.onSurfaceVariant), scheme.outlineVariant, scheme.outline)
             // "——→ Now": an arrow ending at now already says this is time, so the axis needs no name.
             // A name in the left column would read as the bottom of the Signal axis above it.
-            val axisInk = scheme.onSurfaceVariant
             val arrowEnd = plot.right
             val head = 5.dp.toPx()
             drawLine(scheme.outlineVariant, Offset(plot.left, plot.bottom), Offset(arrowEnd, plot.bottom), strokeWidth = 1.dp.toPx())

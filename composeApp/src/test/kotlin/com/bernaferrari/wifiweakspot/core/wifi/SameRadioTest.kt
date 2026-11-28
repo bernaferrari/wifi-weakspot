@@ -29,4 +29,17 @@ class SameRadioTest {
         assertEquals("BatForce 5", groups.first().lead.ssid)
         assertEquals(2, groups.first().extraNames)
     }
+
+    @Test fun placeholderBssidsAreNeverTheSameRadio() {
+        assertFalse(sameRadio("00:00:00:00:00:00", "00:00:00:00:00:00"))
+        assertFalse(sameRadio("02:00:00:00:00:00", "02:00:00:00:00:00"))
+        assertFalse(sameRadio("00:00:00:00:00:00", "b0:95:75:06:a8:0a"))
+    }
+
+    @Test fun malformedOctetsAreNeverTheSameRadio() {
+        assertFalse(sameRadio("b0:95:75:06:a8:a", "b0:95:75:06:a8:0a"))
+        assertFalse(sameRadio("b0:95:75:06:a8:0aa", "b0:95:75:06:a8:0a"))
+        assertFalse(sameRadio("b0:95:75:06:a8:zz", "b0:95:75:06:a8:0a"))
+    }
+
 }

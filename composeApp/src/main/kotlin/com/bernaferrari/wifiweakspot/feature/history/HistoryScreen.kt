@@ -339,7 +339,7 @@ private fun HistoryRow(entry: HistoryEntry, shape: Shape, onClick: () -> Unit, m
 
 @Composable
 private fun RouterTrendCard(points: List<RouterTestPoint>, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val latest = points.last()
+    val latest = points.lastOrNull() ?: return
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(28.dp),

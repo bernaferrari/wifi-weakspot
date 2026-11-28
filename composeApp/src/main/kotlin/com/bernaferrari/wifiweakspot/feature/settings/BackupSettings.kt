@@ -55,7 +55,7 @@ fun BackupSettings(viewModel: BackupViewModel = koinViewModel()) {
         onDismissRequest = { confirmRestore = false },
         title = { Text(s.restoreBackup) },
         text = { Text(s.restoreBackupExplanation) },
-        confirmButton = { TextButton(onClick = { confirmRestore = false; picker.restore() }) { Text(s.restoreBackup) } },
+        confirmButton = { TextButton(onClick = { confirmRestore = false; viewModel.launchRestorePicker(picker.restore) }) { Text(s.restoreBackup) } },
         dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text(strings.common.cancel) } }
     )
 }

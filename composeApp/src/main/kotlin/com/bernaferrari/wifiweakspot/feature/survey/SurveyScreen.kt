@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -79,10 +80,10 @@ fun SurveyScreen(
         if (path != null) platform.deleteOwnedFile(path)
     }
     val snackbar = remember { SnackbarHostState() }
-    var showRename by remember { mutableStateOf(false) }
+    val reduceMotion = com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion.current
+    var showRename by rememberSaveable { mutableStateOf(false) }
     var showNetworks by remember { mutableStateOf(false) }
     var showPoints by remember { mutableStateOf(false) }
-    var projectsExpanded by remember { mutableStateOf(false) }
     var actionsExpanded by remember { mutableStateOf(false) }
     var deletingProject by remember { mutableStateOf<SurveyProjectEntity?>(null) }
     var replacingTarget by remember { mutableStateOf<WifiNetwork?>(null) }
@@ -150,7 +151,6 @@ fun SurveyScreen(
 
                     isSampling -> strings.survey.measuringHoldStill
                     !hasTarget -> strings.survey.chooseWifi
-                    points.isEmpty() -> strings.survey.tapWhereYouAreStanding
                     else -> strings.survey.tapWhereYouAreStanding
                 },
                 onUndo = viewModel::undoLastPoint,
@@ -390,7 +390,7 @@ fun SurveyScreen(
                 Surface(
                     shape = com.bernaferrari.wifiweakspot.core.designsystem.component.segmentedShape(index, ranked.size, outer = 20.dp, inner = 4.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth().animateItem().clickable {
+                    modifier = (if (reduceMotion) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().animateItem()).clickable {
                         selectedPointId = point.id
                         cursor = SurveyPosition(point.x, point.y)
                         showPoints = false

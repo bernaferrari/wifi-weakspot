@@ -53,4 +53,22 @@ class CoverageTrustTest {
         assertTrue(history.forNetwork("", "02:00:00:00:00:00").isEmpty())
     }
 
+
+    @Test fun blankRoomNameProducesNoReading() {
+        assertNull(summarizeRoom("id", "   ", listOf(-50), listOf(100), 5180, "Home", "aa:bb:cc:dd:ee:01", 1L))
+    }
+
+    @Test fun invalidRouterLatencyIsDropped() {
+        val reading = summarizeRoom("id", "Bedroom", listOf(-50), listOf(100), 5180, "Home", "aa:bb:cc:dd:ee:01", 1L, routerMs = -2f)
+        assertNull(reading?.routerMs)
+        val nan = summarizeRoom("id", "Bedroom", listOf(-50), listOf(100), 5180, "Home", "aa:bb:cc:dd:ee:01", 1L, routerMs = Float.NaN)
+        assertNull(nan?.routerMs)
+        val valid = summarizeRoom("id", "Bedroom", listOf(-50), listOf(100), 5180, "Home", "aa:bb:cc:dd:ee:01", 1L, routerMs = 4f)
+        assertEquals(4f, valid?.routerMs)
+    }
+
+    @Test fun zeroBssidCannotCreateARoomNetworkIdentity() {
+        assertNull(roomNetworkKey("<unknown ssid>", "00:00:00:00:00:00"))
+    }
+
 }

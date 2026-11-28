@@ -27,7 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -109,16 +109,22 @@ private fun RowScope.Segment(
             .clip(shape)
             .selectable(selected = selected, role = Role.RadioButton, onClick = { if (!selected) onClick() })
             .semantics { contentDescription = label }
-            .drawBehind {
+            .drawWithCache {
                 // A soft mesh: primary to secondary across, tertiary glowing from the lower right, primary from the
-                // upper left, and a little light along the top.
+                // upper left, and a little light along the top. Brushes are cached per size instead of rebuilt per frame.
                 val (primary, secondary, tertiary) = mood
-                drawRect(Brush.horizontalGradient(listOf(primary, secondary)))
                 val low = Offset(size.width * .85f, size.height)
-                drawCircle(Brush.radialGradient(listOf(tertiary, tertiary.copy(alpha = 0f)), low, size.width * .7f), size.width * .7f, low)
                 val high = Offset(size.width * .1f, 0f)
-                drawCircle(Brush.radialGradient(listOf(primary, primary.copy(alpha = 0f)), high, size.width * .6f), size.width * .6f, high)
-                drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), endY = size.height * .55f))
+                val horizontal = Brush.horizontalGradient(listOf(primary, secondary))
+                val lowGlow = Brush.radialGradient(listOf(tertiary, tertiary.copy(alpha = 0f)), low, size.width * .7f)
+                val highGlow = Brush.radialGradient(listOf(primary, primary.copy(alpha = 0f)), high, size.width * .6f)
+                val topLight = Brush.verticalGradient(listOf(Color.White.copy(alpha = .35f), Color.Transparent), endY = size.height * .55f)
+                onDrawBehind {
+                    drawRect(horizontal)
+                    drawCircle(lowGlow, size.width * .7f, low)
+                    drawCircle(highGlow, size.width * .6f, high)
+                    drawRect(topLight)
+                }
             },
         contentAlignment = Alignment.Center,
     ) {

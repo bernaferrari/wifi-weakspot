@@ -51,6 +51,7 @@ fun summarizeRoom(
     timestamp: Long,
     routerMs: Float? = null
 ): RoomReading? {
+    if (name.trim().isEmpty()) return null
     val valid = rssiSamples.filter { it in -100..-1 }
     if (valid.isEmpty()) return null
     return RoomReading(
@@ -64,7 +65,7 @@ fun summarizeRoom(
         bssid = bssid,
         samples = valid.size,
         timestamp = timestamp,
-        routerMs = routerMs
+        routerMs = routerMs?.takeIf { it.isFinite() && it >= 0f }
     )
 }
 
@@ -73,7 +74,7 @@ fun roomNetworkKey(ssid: String, bssid: String): String? {
     val name = ssid.trim().removeSurrounding("\"")
     val unknownNames = setOf("<unknown ssid>", "Your Wi-Fi", "Wi-Fi network", "Connected Wi-Fi")
     if (name.isNotBlank() && unknownNames.none { it.equals(name, ignoreCase = true) }) return "ssid:$name"
-    return bssid.lowercase().takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" }?.let { "ap:$it" }
+    return bssid.lowercase().takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" && it != "00:00:00:00:00:00" }?.let { "ap:$it" }
 }
 
 val RoomReading.networkKey: String? get() = roomNetworkKey(ssid, bssid)

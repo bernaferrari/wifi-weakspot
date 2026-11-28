@@ -106,4 +106,16 @@ class HistoryModelTest {
         val entry = buildHistory(emptyList(), emptyList(), emptyList(), listOf(home)).single()
         assertTrue(entry.metrics.none { it.unit == "Mbps" })
     }
+
+    @Test
+    fun nonFinitePingProducesNoResponseAndUnreliableVerdict() {
+        listOf(Float.POSITIVE_INFINITY, Float.NaN).forEach { ms ->
+            val test = SpeedTestResultEntity(timestamp = 1, downloadMbps = -1f, uploadMbps = -1f,
+                pingMs = ms, jitterMs = 1f, serverName = "Router 192.168.1.1", ssid = "Home")
+            val point = routerTests(listOf(test)).single()
+            org.junit.Assert.assertNull(point.responseMs)
+            assertEquals(LinkVerdict.Unreliable, point.verdict)
+        }
+    }
+
 }

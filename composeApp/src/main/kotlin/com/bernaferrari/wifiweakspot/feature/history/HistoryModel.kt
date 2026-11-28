@@ -104,7 +104,7 @@ fun routerTests(speedTests: List<SpeedTestResultEntity>): List<RouterTestPoint> 
     // Unknown legacy identities cannot safely be combined into a cross-network trend.
     val scoped = if (latest.ssid.isNullOrBlank()) listOf(latest) else tests.filter { it.ssid == latest.ssid }
     return scoped.sortedBy { it.timestamp }.map {
-        RouterTestPoint(it.timestamp, it.pingMs.takeIf { ms -> ms >= 0f }, it.verdict, it.rssi, it.ssid)
+        RouterTestPoint(it.timestamp, it.pingMs.takeIf { ms -> ms.isFinite() && ms >= 0f }, it.verdict, it.rssi, it.ssid)
     }
 }
 
@@ -139,10 +139,10 @@ private val SpeedTestResultEntity.isRouterTest get() = serverName.startsWith(Lin
 
 internal val SpeedTestResultEntity.verdict: LinkVerdict
     get() {
-        val answered = pingMs >= 0f
+        val answered = pingMs.isFinite() && pingMs >= 0f
         val latency = RouterLatency(
             medianMs = if (answered) pingMs else Float.NaN,
-            jitterMs = jitterMs.coerceAtLeast(0f),
+            jitterMs = jitterMs.takeIf { it.isFinite() && it >= 0f } ?: 0f,
             lossPercent = lossPercent ?: if (answered) 0f else 100f,
             samples = if (answered) 1 else 0
         )
@@ -162,14 +162,14 @@ private fun speedEntry(test: SpeedTestResultEntity, strings: Strings): HistoryEn
             summary = test.serverName,
             metrics = listOfNotNull(
                 HistoryMetric(test.downloadMbps.fixed(0), "Mbps", s.metricDownload),
-                test.uploadMbps.takeIf { it >= 0f }?.let { HistoryMetric(it.fixed(0), "Mbps", s.metricUpload) },
+                test.uploadMbps.takeIf { it.isFinite() && it >= 0f }?.let { HistoryMetric(it.fixed(0), "Mbps", s.metricUpload) },
                 HistoryMetric(test.pingMs.fixed(0), "ms", s.metricLatency)
             ),
             facts = listOf(s.factServer to test.serverName)
         )
     }
     val router = test.serverName.removePrefix(LinkTestViewModel.ROUTER_PREFIX).removePrefix(LinkTestViewModel.LEGACY_ROUTER_PREFIX)
-    val response = test.pingMs.takeIf { it >= 0f }
+    val response = test.pingMs.takeIf { it.isFinite() && it >= 0f }
     val verdict = test.verdict
     return HistoryEntry(
         key = "speed-${test.id}",
@@ -184,7 +184,7 @@ private fun speedEntry(test: SpeedTestResultEntity, strings: Strings): HistoryEn
         verdict = verdict,
         metrics = listOfNotNull(
             response?.let { HistoryMetric(it.fixed(if (it < 10f) 1 else 0), "ms", strings.common.responseTime) },
-            test.jitterMs.takeIf { response != null && it >= 0f }?.let { HistoryMetric("±" + it.fixed(1), "ms", s.metricVariation) },
+            test.jitterMs.takeIf { response != null && it.isFinite() && it >= 0f }?.let { HistoryMetric("±" + it.fixed(1), "ms", s.metricVariation) },
             test.lossPercent?.let { HistoryMetric(it.fixed(0), "%", s.metricLost) }
         ),
         facts = listOfNotNull(

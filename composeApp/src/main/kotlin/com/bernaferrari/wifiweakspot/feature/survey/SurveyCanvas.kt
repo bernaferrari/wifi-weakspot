@@ -20,14 +20,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -84,8 +82,8 @@ fun SurveyCanvas(
 
     // Pinch to zoom (up to 4×) and drag while zoomed. Taps land in the map's own coordinates,
     // so a reading is placed where the finger is at any zoom.
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
+    var zoom by remember(imagePath) { mutableFloatStateOf(1f) }
+    var pan by remember(imagePath) { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var fittedPixels by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     fun clampPan(value: Offset, scale: Float): Offset {
@@ -118,7 +116,7 @@ fun SurveyCanvas(
         }
     }
     if (!photoResolved) return@BoxWithConstraints
-    val photoAspect = floorplan?.let { it.width.toFloat() / it.height.toFloat() }
+    val photoAspect = floorplan?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height.toFloat() }
     val fillViewport = imagePath == null && maxWidth.value > 0f && maxHeight.value > 0f
     val (fieldWidthMeters, fieldHeightMeters) = when {
         fillViewport -> fieldMetersForAspect(widthMeters, heightMeters, maxWidth.value / maxHeight.value)
@@ -171,9 +169,10 @@ fun SurveyCanvas(
         // Readings take about as long as the last one did, so the pie fills over that time at a
         // steady pace. If one runs long, the pie waits full while the rings keep going.
         val progress = remember { androidx.compose.animation.core.Animatable(0f) }
-        LaunchedEffect(livePosition) {
+        LaunchedEffect(livePosition, readingIsTimed, reduceMotion) {
             progress.snapTo(0f)
-            if (livePosition == null) return@LaunchedEffect
+            if (livePosition == null || !readingIsTimed) return@LaunchedEffect
+            if (reduceMotion) { progress.snapTo(1f); return@LaunchedEffect }
             progress.animateTo(1f, tween(expectedReadingMillis, easing = LinearEasing))
         }
         // While a reading is taken, soft rings pulse out from the spot, like sonar.
@@ -237,8 +236,10 @@ fun SurveyCanvas(
             // The coverage tint is faint where the estimate is far from any reading.
             val dst = androidx.compose.ui.unit.IntSize(width.toInt(), height.toInt())
             val t = reveal.value
-            previousField?.let { drawImage(it, dstSize = dst, alpha = 1f - t * t, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
-            shownField?.let { drawImage(it, dstSize = dst, alpha = if (previousField == null) 1f else t, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+            if (dst.width > 0 && dst.height > 0) {
+                previousField?.let { drawImage(it, dstSize = dst, alpha = 1f - t * t, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+                shownField?.let { drawImage(it, dstSize = dst, alpha = if (previousField == null) 1f else t, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+            }
 
             // Small and quiet: the field carries the story, the dots just say "measured here".
             points.forEach { point ->

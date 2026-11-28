@@ -22,4 +22,20 @@ class AndroidPortScannerServiceNamesTest {
             assertEquals(PortStatus.OPEN, result.ports.single { it.port == server.localPort }.status)
         }
     }
+
+    @Test fun blankHostIsRejected() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { AndroidPortScanner().scanPorts("   ", listOf(80)) }
+        }
+    }
+
+    @Test fun outOfRangePortsAreRejected() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { AndroidPortScanner().scanPorts("127.0.0.1", listOf(0)) }
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { AndroidPortScanner().scanPorts("127.0.0.1", listOf(65536)) }
+        }
+    }
+
 }

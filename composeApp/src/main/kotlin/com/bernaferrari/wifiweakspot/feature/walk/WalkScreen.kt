@@ -11,28 +11,19 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.background
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
 
-import com.bernaferrari.wifiweakspot.core.util.fixed
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.horizontalScroll
-import com.bernaferrari.wifiweakspot.core.designsystem.bleed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,61 +36,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.DirectionsWalk
-import androidx.compose.material.icons.rounded.Balcony
-import androidx.compose.material.icons.rounded.Bathtub
-import androidx.compose.material.icons.rounded.Bed
-import androidx.compose.material.icons.rounded.ChildCare
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DinnerDining
-import androidx.compose.material.icons.rounded.DoorFront
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Garage
-import androidx.compose.material.icons.rounded.Kitchen
-import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MeetingRoom
 import androidx.compose.material.icons.outlined.AddLocationAlt
-import androidx.compose.material.icons.rounded.Router
-import androidx.compose.material.icons.rounded.Stairs
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.Weekend
 import androidx.compose.material.icons.rounded.WifiOff
-import androidx.compose.material.icons.rounded.Yard
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -108,38 +66,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
-import com.bernaferrari.wifiweakspot.core.designsystem.component.ShapeIcon
 import com.bernaferrari.wifiweakspot.core.designsystem.component.SignalMorphBlob
-import com.bernaferrari.wifiweakspot.core.designsystem.component.polygon
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
-import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.rooms.CoverageSummary
 import com.bernaferrari.wifiweakspot.core.rooms.RoomReading
-import com.bernaferrari.wifiweakspot.core.rooms.RoomSuggestions
 import com.bernaferrari.wifiweakspot.core.rooms.networkKey
 import com.bernaferrari.wifiweakspot.core.rooms.spotKey
-import com.bernaferrari.wifiweakspot.core.rooms.spotComparison
 import com.bernaferrari.wifiweakspot.core.util.relativeTime
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
-import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -413,6 +356,11 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
     val currentStrings = strings
     val survey = currentStrings.survey
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
+    val previousBySpot = remember(spots) {
+        spots.rankedRooms.associate { spot ->
+            spot.id to spots.history.filter { it.spotKey == spot.spotKey && it.id != spot.id }.maxByOrNull { it.timestamp }
+        }
+    }
     Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         Text(
             strings.survey.savedRooms,
@@ -454,7 +402,7 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
                                 Text(
                                     listOfNotNull(
                                         spot.quality.label(strings),
-                                        shortChange(spot, strings, spots.history.filter { it.spotKey == spot.spotKey && it.id != spot.id }.maxByOrNull { it.timestamp }),
+                                        shortChange(spot, strings, previousBySpot[spot.id]),
                                         relativeTime(spot.timestamp, strings = strings)
                                     ).joinToString(" · "),
                                     maxLines = 1,

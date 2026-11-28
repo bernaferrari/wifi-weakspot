@@ -48,7 +48,7 @@ fun coverageSummary(readings: List<RoomReading>): CoverageSummary {
     val weak = ranked.filter { it.quality.isProblem }
     val best = ranked.lastOrNull()
     val worst = ranked.firstOrNull()
-    val accessPoints = ranked.map { it.bssid.lowercase() }.filter { it.isNotBlank() && it != "02:00:00:00:00:00" }.toSet().size
+    val accessPoints = ranked.map { it.bssid.lowercase() }.filter { it.isNotBlank() && it != "02:00:00:00:00:00" && it != "00:00:00:00:00:00" }.toSet().size
     return CoverageSummary(ranked, weak, best, worst, accessPoints, readings)
 }
 

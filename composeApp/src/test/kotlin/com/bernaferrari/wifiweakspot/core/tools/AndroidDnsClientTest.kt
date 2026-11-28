@@ -19,4 +19,22 @@ class AndroidDnsClientTest {
         assertFalse(client.lookup("example.test", DnsRecordType.MX, null).isSuccess)
         assertFalse(client.lookup("example.test", DnsRecordType.A, "1.1.1.1").isSuccess)
     }
+
+    @Test fun blankQueryFailsWithoutInvokingResolver() = runTest {
+        val client = AndroidDnsClient { error("Must not resolve a blank query") }
+        val result = client.lookup("   ", DnsRecordType.A, null)
+        assertFalse(result.isSuccess)
+        assertEquals("", result.query)
+    }
+
+    @Test fun paddedQueryPassesTrimmedHost() = runTest {
+        var seen: String? = null
+        val ipv4 = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
+        val client = AndroidDnsClient { host -> seen = host; arrayOf(ipv4) }
+        val result = client.lookup("  example.test  ", DnsRecordType.A, null)
+        assertEquals("example.test", seen)
+        assertEquals("example.test", result.query)
+        assertEquals(listOf("example.test"), result.records.map { it.name })
+    }
+
 }

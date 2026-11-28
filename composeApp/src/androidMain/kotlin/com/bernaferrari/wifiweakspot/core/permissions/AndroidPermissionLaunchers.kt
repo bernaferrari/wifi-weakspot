@@ -41,7 +41,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         gate.checkPermissions()
         val granted = gate.state.value.canScanWifi
         val approximateOnly = results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        if (!granted && (approximateOnly || System.currentTimeMillis() - startedAt[0] < NO_DIALOG_MS)) {
+        if (!granted && (approximateOnly || android.os.SystemClock.elapsedRealtime() - startedAt[0] < NO_DIALOG_MS)) {
             gate.openAppSettings()
         }
         pending[0]?.invoke(granted)
@@ -91,12 +91,13 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         PermissionLaunchers(
             scan = { onResult ->
                 pending[0] = onResult
-                startedAt[0] = System.currentTimeMillis()
-                scan.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                startedAt[0] = android.os.SystemClock.elapsedRealtime()
+                runCatching { scan.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                    .onFailure { pending[0]?.invoke(false); pending[0] = null }
             },
             pickFloorplan = { target ->
                 floorplanTarget = target
-                picker.launch("image/*")
+                runCatching { picker.launch("image/*") }
             },
             floorplanPick = floorplanPick,
             consumeFloorplanPick = { floorplanPick.value = null }

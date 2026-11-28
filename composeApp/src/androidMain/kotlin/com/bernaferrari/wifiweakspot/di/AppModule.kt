@@ -77,6 +77,9 @@ fun initKoin(application: Application) {
         // Move pre-v8 room readings once, then replay pre-v8 interrupted restores.
         try {
             koin.get<com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository>().migrateLegacyIfNeeded()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+        catch (_: Exception) { android.util.Log.w("Backup", "Legacy migration will be retried when storage is available") }
+        try {
             (koin.get<com.bernaferrari.wifiweakspot.core.backup.BackupService>() as
                 com.bernaferrari.wifiweakspot.core.backup.AndroidBackupService).recoverPendingImports()
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }

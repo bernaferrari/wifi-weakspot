@@ -7,6 +7,10 @@ import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.shrinkOut
+import androidx.compose.animation.expandIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,10 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +46,9 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.bernaferrari.wifiweakspot.core.designsystem.WindowWidth
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
+import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 
 private class TabItem(val destination: TopLevelDestination, val label: (CommonStrings) -> String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -72,6 +77,7 @@ internal fun WifiWeakspotNavigationSuite(navigation: NavigationState, content: @
             navigation.selectTab(tab)
         }
     }
+    val reduceMotion = LocalReduceMotion.current
     val latest by rememberUpdatedState(content)
     val movable = remember { movableContentOf { wide: Boolean -> latest(wide) } }
 
@@ -83,8 +89,8 @@ internal fun WifiWeakspotNavigationSuite(navigation: NavigationState, content: @
                 bottomBar = {
                     AnimatedVisibility(
                         visible = showBar,
-                        enter = expandVertically(expandFrom = Alignment.Top),
-                        exit = shrinkVertically(shrinkTowards = Alignment.Top)
+                        enter = if (reduceMotion) EnterTransition.None else expandVertically(expandFrom = Alignment.Top),
+                        exit = if (reduceMotion) ExitTransition.None else shrinkVertically(shrinkTowards = Alignment.Top)
                     ) {
                         ShortNavigationBar {
                             Tabs.forEach { tab ->
@@ -105,7 +111,11 @@ internal fun WifiWeakspotNavigationSuite(navigation: NavigationState, content: @
             }
         } else {
             Row(Modifier.fillMaxSize()) {
-                AnimatedVisibility(visible = showBar) {
+                AnimatedVisibility(
+                    visible = showBar,
+                    enter = if (reduceMotion) EnterTransition.None else fadeIn() + expandIn(),
+                    exit = if (reduceMotion) ExitTransition.None else shrinkOut() + fadeOut()
+                ) {
                     WideNavigationRail {
                         Tabs.forEach { tab ->
                             val selected = tab.destination == current

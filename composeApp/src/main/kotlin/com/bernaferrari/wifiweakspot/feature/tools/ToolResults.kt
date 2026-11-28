@@ -249,7 +249,7 @@ private fun ReplyBars(summary: PingSummary) {
     val reduceMotion = LocalReduceMotion.current
     val grow = remember { Animatable(if (reduceMotion) 1f else 0f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
-    LaunchedEffect(Unit) { grow.animateTo(1f, spec) }
+    LaunchedEffect(reduceMotion) { if (reduceMotion) grow.snapTo(1f) else grow.animateTo(1f, spec) }
     val peak = summary.answered.maxOrNull()?.coerceAtLeast(1f) ?: 1f
     val replyLost = strings.common.noReply
     val description = summary.replies.joinToString { it?.let { ms -> "${ms.fixed(1)} ms" } ?: replyLost }
@@ -297,8 +297,7 @@ fun DnsResultContent(query: String, lines: List<String>, onRetry: () -> Unit, on
 @Composable
 fun PortsResultContent(host: String, ports: List<Pair<Int, String>>, onRetry: () -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp) {
     val platform: PlatformActions = koinInject()
-    val web = ports.firstOrNull { it.first in setOf(80, 8080, 8000) }?.let { "http://$host${if (it.first == 80) "" else ":${it.first}"}" }
-        ?: ports.firstOrNull { it.first in setOf(443, 8443) }?.let { "https://$host${if (it.first == 443) "" else ":${it.first}"}" }
+    val web = com.bernaferrari.wifiweakspot.core.lan.deviceWebUrl(host, ports.map { it.first })
     ResultList(onRetry, onDone, modifier, bottomInset) {
         item {
             ResultHero(

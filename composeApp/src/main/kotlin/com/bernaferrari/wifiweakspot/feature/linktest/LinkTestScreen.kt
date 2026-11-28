@@ -372,7 +372,7 @@ private fun IdleInfo(status: NetworkStatus) {
 /** What a returning person wants first: how it went last time, and whether that's normal. */
 @Composable
 private fun LastTestCard(points: List<com.bernaferrari.wifiweakspot.feature.history.RouterTestPoint>, onClick: () -> Unit) {
-    val last = points.last()
+    val last = points.lastOrNull() ?: return
     // Tapping opens History, where every earlier test lives.
     Surface(
         onClick = onClick,

@@ -23,7 +23,7 @@ suspend fun collectFreshLinkSamples(
     var selectedSsid = expectedSsid
     return source.transform { status ->
         check(status.isConnected) { "The connection was lost while measuring" }
-        val knownBssid = status.bssid.takeUnless { it.isBlank() || it == "02:00:00:00:00:00" }
+        val knownBssid = status.bssid.takeUnless { it.isBlank() || it == "02:00:00:00:00:00" || it == "00:00:00:00:00:00" }
         check(knownBssid == null || knownBssid.equals(targetBssid, ignoreCase = true)) {
             "The access point changed while measuring"
         }

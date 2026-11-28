@@ -32,7 +32,11 @@ import org.koin.core.context.startKoin
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     document.documentElement?.setAttribute("lang", window.navigator.language)
-    document.title = "WiFi Weakspot · ${com.bernaferrari.wifiweakspot.core.i18n.appStrings.settings.tagline}"
+    val titleStrings = if (window.navigator.language.isNotBlank()) {
+        runCatching { com.bernaferrari.wifiweakspot.core.i18n.stringsFor(androidx.compose.ui.text.intl.Locale(window.navigator.language)) }
+            .getOrElse { com.bernaferrari.wifiweakspot.core.i18n.appStrings }
+    } else com.bernaferrari.wifiweakspot.core.i18n.appStrings
+    document.title = "WiFi Weakspot · ${titleStrings.settings.tagline}"
     val koin = startKoin { modules(sharedModule, webModule) }.koin
     // Exercise first-frame preference state across navigation with a simulated disk-read delay.
     koin.get<InMemoryPreferences>().readDelayMillis = window.location.search.removePrefix("?").split('&')

@@ -90,6 +90,15 @@ class BackupViewModel(private val service: BackupService) : ViewModel() {
         prepared?.discard()
     }
 
+    fun launchRestorePicker(launch: () -> Unit) {
+        if (_busy.value) return
+        try {
+            launch()
+        } catch (_: Exception) {
+            _message.value = BackupMessage.RestoreFailed
+        }
+    }
+
     fun restoreFrom(uri: String?) = perform(uri, BackupMessage.RestoreFailed) {
         when (service.restoreFrom(it)) {
             RestoreResult.Restored -> BackupMessage.Restored

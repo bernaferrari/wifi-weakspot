@@ -17,23 +17,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.WifiFind
 import androidx.compose.material.icons.rounded.WifiOff
@@ -54,14 +48,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
@@ -70,7 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository
 import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
@@ -80,7 +71,6 @@ import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapti
 import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
-import com.bernaferrari.wifiweakspot.core.util.relativeTime
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
 import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
 import com.bernaferrari.wifiweakspot.core.wifi.rememberRadioState
@@ -192,9 +182,9 @@ fun OverviewScreen(
                 val scheme = MaterialTheme.colorScheme
                 // The gauge remembers last time: the needle swings right for a quick router, and
                 // the tile takes the colour of that result.
-                val routerGauge = latestSpeed?.takeIf { it.pingMs >= 0f }?.let { test ->
+                val routerGauge = latestSpeed?.takeIf { it.pingMs.isFinite() && it.pingMs >= 0f }?.let { test ->
                     val verdict = com.bernaferrari.wifiweakspot.core.router.linkVerdict(
-                        com.bernaferrari.wifiweakspot.core.router.RouterLatency(test.pingMs, test.jitterMs, test.lossPercent ?: 0f, 1)
+                        com.bernaferrari.wifiweakspot.core.router.RouterLatency(test.pingMs, test.jitterMs.takeIf { it.isFinite() && it >= 0f } ?: 0f, test.lossPercent ?: 0f, 1)
                     )
                     // 2 ms or less pins the needle right; 80 ms or more rests it left, on a log scale.
                     val fraction = 1f - (kotlin.math.ln(test.pingMs.coerceIn(2f, 80f) / 2f) / kotlin.math.ln(40f))
@@ -204,7 +194,7 @@ fun OverviewScreen(
                     listOf(
                         QuickTileSpec(
                             common.routerCheck,
-                            latestSpeed?.pingMs?.takeIf { it >= 0f }?.let { s.routerCheckLastTime(it.fixed(1)) }
+                            latestSpeed?.pingMs?.takeIf { it.isFinite() && it >= 0f }?.let { s.routerCheckLastTime(it.fixed(1)) }
                                 ?: common.responseTime,
                             routerGauge?.icon ?: Icons.Rounded.Speed, MaterialShapes.Sunny,
                             routerGauge?.colors?.container ?: scheme.primaryContainer, routerGauge?.colors?.onContainer ?: scheme.onPrimaryContainer, onNavigateToSpeedTest
@@ -240,7 +230,7 @@ fun OverviewScreen(
     if (showConnectionDetail && status.hasSignalMeasurement) {
         val currentStrings = strings
         val network = connectionDetails(status, nearby, com.bernaferrari.wifiweakspot.core.util.nowMillis())
-        val favorites by settings.favoriteBssids.collectAsState(initial = emptySet())
+        val favorites by settings.favoriteBssids.collectAsStateWithLifecycle(initialValue = emptySet())
         androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { showConnectionDetail = false },
             sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))
@@ -264,7 +254,6 @@ fun OverviewScreen(
 @Composable
 private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWifiSettings: () -> Unit, onClick: () -> Unit) {
     val quality = if (status.hasSignalMeasurement) SignalQuality.of(status.rssi) else null
-    val colors = signalColors(quality ?: SignalQuality.DeadZone)
     val scheme = MaterialTheme.colorScheme
     val common = strings.common
     val s = strings.analyze

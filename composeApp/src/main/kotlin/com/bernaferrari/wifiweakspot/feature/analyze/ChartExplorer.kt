@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.designsystem.component.WifiBadge
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * The channel chart, as big as the screen allows. Drag across it and a cursor snaps from channel
@@ -119,7 +120,7 @@ internal fun ChartExplorer(
     // Same details as tapping a network in the list on the Networks screen.
     detail?.let { network ->
         val settings: com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository = org.koin.compose.koinInject()
-        val favorites by settings.favoriteBssids.collectAsState(initial = emptySet())
+        val favorites by settings.favoriteBssids.collectAsStateWithLifecycle(initialValue = emptySet())
         val scope = rememberCoroutineScope()
         ModalBottomSheet(onDismissRequest = { detail = null }, sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))) {
             WifiDetailScreen(
@@ -135,6 +136,7 @@ internal fun ChartExplorer(
 @Composable
 private fun ChannelNetworks(here: Pair<Int, List<WifiNetwork>>?, modifier: Modifier = Modifier, onOpen: (WifiNetwork) -> Unit = {}) {
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
+    val reduceMotion = com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion.current
     val (channel, list) = here ?: (0 to emptyList())
     val common = strings.common
     val s = strings.analyze
@@ -158,7 +160,7 @@ private fun ChannelNetworks(here: Pair<Int, List<WifiNetwork>>?, modifier: Modif
                     // Wide networks reach this channel from another one; say where they actually sit.
                     Text(if (home == channel) listOf(com.bernaferrari.wifiweakspot.core.wifi.SignalQuality.of(network.rssi).label(strings), display.reading(network.rssi)).joinToString(" · ") else s.fromChannel(home, display.reading(network.rssi)))
                 },
-                modifier = Modifier.animateItem()
+                modifier = if (reduceMotion) Modifier else Modifier.animateItem()
             ) { Text(network.ssid.ifEmpty { common.hiddenNetwork }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }

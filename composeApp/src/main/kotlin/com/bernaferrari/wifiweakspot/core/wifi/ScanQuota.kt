@@ -14,6 +14,7 @@ fun scanStillCounts(timestamp: Long, now: Long, windowMs: Long): Boolean =
  * "0 seconds" before a scan is actually allowed.
  */
 fun scanQuotaState(timestamps: List<Long>, now: Long, maxScans: Int = 4, windowMs: Long = 120_000L): ThrottleState {
+    require(maxScans > 0 && windowMs > 0L)
     val counted = timestamps.filter { scanStillCounts(it, now, windowMs) }.sorted()
     val remaining = maxScans - counted.size
     return when {

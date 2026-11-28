@@ -211,7 +211,7 @@ fun Mdns.Records.announcements(): List<Announcement> {
         val key = instance.lowercase()
         val ip = services[key]?.let { addresses[it] } ?: return@forEach
         // The instance is everything before the service type: "Sala de Estar._airplay._tcp.local".
-        val label = instance.removeSuffix(".local").removeSuffix(".$type").ifBlank { return@forEach }
+        val label = instance.removeSuffixIgnoreCase(".local").removeSuffixIgnoreCase(".$type").ifBlank { return@forEach }
         byIp.getOrPut(ip) { mutableListOf() } += Seen(type, key, label)
     }
     return byIp.map { (ip, seen) ->
@@ -224,6 +224,9 @@ fun Mdns.Records.announcements(): List<Announcement> {
         Announcement(ip, name, model, seen.map { it.type }.toSet())
     }
 }
+
+private fun String.removeSuffixIgnoreCase(suffix: String): String =
+    if (endsWith(suffix, ignoreCase = true)) dropLast(suffix.length) else this
 
 private val HomeKitSuffixRegex = Regex("""-[0-9A-Fa-f]{4}$""")
 

@@ -73,4 +73,13 @@ class MdnsTest {
         assertEquals("YLBulbColor1s", cleanInstanceName("YLBulbColor1s-7164", "_hap._tcp"))
         assertEquals("Yeelink light strip", cleanInstanceName("yeelink-light-strip1_miio72698638", "_miio._udp"))
     }
+
+    @Test fun mixedCaseInstanceSuffixStripsCleanly() {
+        val records = Mdns.Records()
+        records.pointers += "_airplay._tcp.local" to "Living Room._AirPlay._tcp.LOCAL"
+        records.services["living room._airplay._tcp.local"] = "tv.local"
+        records.addresses["tv.local"] = "192.168.0.5"
+        assertEquals("Living Room", records.announcements().single().name)
+    }
+
 }

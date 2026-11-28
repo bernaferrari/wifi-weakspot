@@ -161,4 +161,16 @@ class LanNetworkIdentityTest {
         assertEquals("http://$ip", deviceWebUrl(ip, emptyList(), router = true))
         assertNull(deviceWebUrl(ip, listOf(22)))
     }
+
+    @Test fun bareIpv6HostIsBracketed() {
+        assertEquals("http://[fe80::1]:8080", deviceWebUrl("fe80::1", listOf(8080)))
+    }
+
+    @Test fun alreadyBracketedIpv6HostIsKept() {
+        assertEquals("https://[fe80::1]", deviceWebUrl("[fe80::1]", listOf(443)))
+    }
+
+    @Test fun blankHostProducesNoUrl() {
+        assertNull(deviceWebUrl("   ", listOf(80)))
+    }
 }

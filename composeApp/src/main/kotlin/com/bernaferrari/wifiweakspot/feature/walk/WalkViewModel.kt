@@ -10,7 +10,6 @@ import com.bernaferrari.wifiweakspot.core.util.randomId
 import com.bernaferrari.wifiweakspot.core.wifi.collectFreshLinkSamples
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -83,7 +82,7 @@ class WalkViewModel(
                         LIVE_REFRESH_MS, initial.ssid, clock)
                 }) { "Not enough fresh platform readings" }
                 val reading = checkNotNull(summarizeRoom(randomId(), trimmed, snapshots.map { it.rssi }, snapshots.map { it.linkSpeed },
-                    initial.frequency, initial.ssid, initial.bssid, snapshots.last().sampledAtMillis)) { "Not enough valid signal readings" }
+                    snapshots.last().frequency.takeIf { it > 0 } ?: initial.frequency, initial.ssid, initial.bssid, snapshots.last().sampledAtMillis)) { "Not enough valid signal readings" }
                 repository.save(reading)
                 post(tone = WalkMessageTone.Success, text = WalkMessage.SavedRoom(trimmed))
             } catch (cancelled: CancellationException) { throw cancelled }

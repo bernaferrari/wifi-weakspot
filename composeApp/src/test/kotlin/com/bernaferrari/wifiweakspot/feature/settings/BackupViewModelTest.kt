@@ -78,4 +78,18 @@ class BackupViewModelTest {
             assertEquals(BackupMessage.AlreadyRestored, vm.message.value)
         } finally { Dispatchers.resetMain() }
     }
+
+    @Test fun launchRestorePickerCatchingExceptionSetsRestoreFailed() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val service = object : BackupService {
+                override suspend fun prepareExport(): PreparedBackup = error("unused")
+                override suspend fun restoreFrom(source: String) = RestoreResult.Restored
+            }
+            val vm = BackupViewModel(service)
+            vm.launchRestorePicker { throw RuntimeException("No activity found") }
+            assertEquals(BackupMessage.RestoreFailed, vm.message.value)
+        } finally { Dispatchers.resetMain() }
+    }
+
 }

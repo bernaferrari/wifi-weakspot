@@ -179,6 +179,7 @@ class SurveyViewModel(
      * Wi-Fi this phone is on, so the first thing people do is tap where they stand.
      */
     fun createMap(defaultName: (Int) -> String) {
+        if (_isUpdatingProject.value) return
         viewModelScope.launch {
             val taken = projects.value.map { it.name }.toSet()
             val name = generateSequence(1) { it + 1 }.map { defaultName(it) }.first { it !in taken }
@@ -189,7 +190,7 @@ class SurveyViewModel(
             } catch (_: Exception) {
                 null
             }
-            createProject(name, target = status?.takeIf { it.isConnected && it.bssid.isNotBlank() && it.bssid != "02:00:00:00:00:00" }?.let { it.ssid to it.bssid })
+            createProject(name, target = status?.takeIf { it.isConnected && it.bssid.isNotBlank() && it.bssid != "02:00:00:00:00:00" && it.bssid != "00:00:00:00:00:00" }?.let { it.ssid to it.bssid })
         }
     }
 
@@ -223,9 +224,10 @@ class SurveyViewModel(
 
     fun renameProject(name: String) {
         val project = currentProject.value ?: return
-        if (name.isBlank() || name == project.name) return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed == project.name) return
         mutateProject(project.id, SurveyMessage.CouldNotSaveChanges) { persisted ->
-            dao.updateSurveyProject(persisted.copy(name = name.trim(), updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
+            dao.updateSurveyProject(persisted.copy(name = trimmed, updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
         }
     }
 
@@ -246,6 +248,7 @@ class SurveyViewModel(
 
     private fun activateProject(id: Long?) {
         contextGeneration++
+        lastRecheckedPoint = null
         _currentProjectId.value = id
         _selectedFloor.value = 1
         resetPosition()
@@ -264,6 +267,7 @@ class SurveyViewModel(
 
     fun setFloor(floor: Int) {
         contextGeneration++
+        lastRecheckedPoint = null
         _selectedFloor.value = floor
         resetPosition()
     }

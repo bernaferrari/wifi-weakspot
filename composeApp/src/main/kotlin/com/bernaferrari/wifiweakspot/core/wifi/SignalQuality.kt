@@ -71,6 +71,7 @@ enum class SignalQuality(val minRssi: Int) {
         fun percentage(rssi: Int): Int = percentage(rssi.toFloat()).roundToInt()
 
         internal fun percentage(rssi: Float): Float {
+            if (!rssi.isFinite()) return 0f
             val dbm = rssi.coerceIn(-90f, -50f)
             val upper = scale.indexOfFirst { dbm <= it.first }.coerceAtLeast(1)
             val (lowDbm, lowPercent) = scale[upper - 1]
