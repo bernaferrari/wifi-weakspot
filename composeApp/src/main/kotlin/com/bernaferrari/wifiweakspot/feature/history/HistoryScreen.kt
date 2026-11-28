@@ -173,9 +173,9 @@ fun HistoryScreen(
             }
             return@Scaffold
         }
-        val kinds = HistoryKind.entries.filter { kind -> loaded.entries.any { it.kind == kind } }
-        val visible = if (filter == null) loaded.entries else loaded.entries.filter { it.kind == filter }
-        val days = visible.groupBy { dayLabel(it.timestamp, strings = catalog) }
+        val kinds = remember(loaded) { HistoryKind.entries.filter { kind -> loaded.entries.any { it.kind == kind } } }
+        val visible = remember(loaded, filter) { if (filter == null) loaded.entries else loaded.entries.filter { it.kind == filter } }
+        val days = remember(visible, catalog) { visible.groupBy { dayLabel(it.timestamp, strings = catalog) } }
         val showTrend = loaded.routerTests.isNotEmpty() && (filter == null || filter == HistoryKind.Speed)
 
         LazyColumn(
@@ -432,7 +432,7 @@ fun RouterTrendBars(points: List<RouterTestPoint>, modifier: Modifier = Modifier
 
 @Composable
 private fun HistoryDetailSheet(entry: HistoryEntry, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))) {
         LazyColumn(
             contentPadding = PaddingValues(start = 24.dp, end = 24.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)

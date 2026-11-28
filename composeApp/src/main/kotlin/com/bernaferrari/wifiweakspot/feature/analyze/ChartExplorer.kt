@@ -103,7 +103,7 @@ internal fun ChartExplorer(
                     val peek = 132.dp
                     val sheetMax = maxHeight * 0.6f
                     BottomSheetScaffold(
-                        scaffoldState = rememberBottomSheetScaffoldState(rememberStandardBottomSheetState(initialValue = SheetValue.PartiallyExpanded)),
+                        scaffoldState = rememberBottomSheetScaffoldState(rememberBottomSheetState(initialValue = SheetValue.PartiallyExpanded)),
                         sheetPeekHeight = peek,
                         containerColor = scheme.surface,
                         sheetContainerColor = scheme.surfaceContainerLow,
@@ -121,7 +121,7 @@ internal fun ChartExplorer(
         val settings: com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository = org.koin.compose.koinInject()
         val favorites by settings.favoriteBssids.collectAsState(initial = emptySet())
         val scope = rememberCoroutineScope()
-        ModalBottomSheet(onDismissRequest = { detail = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        ModalBottomSheet(onDismissRequest = { detail = null }, sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))) {
             WifiDetailScreen(
                 network = network,
                 onBack = { detail = null },

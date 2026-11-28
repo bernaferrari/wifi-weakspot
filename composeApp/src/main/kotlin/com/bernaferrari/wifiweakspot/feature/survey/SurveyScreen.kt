@@ -197,6 +197,7 @@ fun SurveyScreen(
                     // The finished map is worth sending: one tap shares it as a picture.
                     val shareMapLabel = strings.common.share
                     val shareFailedMessage = strings.survey.couldNotExportProject
+                    val exportChooserTitle = strings.domain.exportFileChooserTitle
                     if (points.isNotEmpty()) IconButton(
                         onClick = {
                             if (isSharing) return@IconButton
@@ -239,7 +240,7 @@ fun SurveyScreen(
                             HorizontalDivider()
                             DropdownMenuItem(text = { Text(if (project?.imagePath == null) strings.survey.usePlanPhoto else strings.survey.changePhoto) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = { actionsExpanded = false; importFloorplan(project?.id) })
                             if (project?.imagePath != null) DropdownMenuItem(text = { Text(strings.survey.removePhoto) }, leadingIcon = { Icon(Icons.Default.HideImage, null) }, onClick = { actionsExpanded = false; viewModel.setFloorplan(null, ::releaseOwnedFloorplan) })
-                            DropdownMenuItem(text = { Text(strings.survey.exportReadingsCsv) }, leadingIcon = { Icon(Icons.Default.IosShare, null) }, onClick = { actionsExpanded = false; viewModel.exportProject() })
+                            DropdownMenuItem(text = { Text(strings.survey.exportReadingsCsv) }, leadingIcon = { Icon(Icons.Default.IosShare, null) }, onClick = { actionsExpanded = false; viewModel.exportProject(exportChooserTitle) })
                             HorizontalDivider()
                             DropdownMenuItem(
                                 text = { Text(strings.survey.deleteFloorReadingsAction) },
@@ -369,7 +370,7 @@ fun SurveyScreen(
             viewModel.renamePoint(point, it); renamingPoint = null
         })
     }
-    if (showPoints) ModalBottomSheet(onDismissRequest = { showPoints = false }, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    if (showPoints) ModalBottomSheet(onDismissRequest = { showPoints = false }, sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))) {
         val ranked = points.sortedBy { it.rssi }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             item {

@@ -225,6 +225,8 @@ fun Mdns.Records.announcements(): List<Announcement> {
     }
 }
 
+private val HomeKitSuffixRegex = Regex("""-[0-9A-Fa-f]{4}$""")
+
 /** Strips machine prefixes: "1A290FAD7E73@Sala de Estar" → "Sala de Estar"; hex IDs and serials → null. */
 internal fun cleanInstanceName(label: String, type: String): String? {
     var name = label.substringAfter('@').replace("\\032", " ").trim()
@@ -235,7 +237,7 @@ internal fun cleanInstanceName(label: String, type: String): String? {
         name = name.substringBefore("_miio").replace('-', ' ').trimEnd { it.isDigit() }.trim().replaceFirstChar { it.uppercase() }
     }
     // HomeKit accessories append a short hex suffix: "YLBulbColor1s-7164" → "YLBulbColor1s".
-    if (type == "_hap._tcp") name = name.replace(Regex("""-[0-9A-Fa-f]{4}$"""), "")
+    if (type == "_hap._tcp") name = name.replace(HomeKitSuffixRegex, "")
     if (name.length < 2) return null
     // Serials and device IDs are long runs of hex, sometimes with dashes or colons.
     val looksLikeId = name.length >= 12 && name.all { it in "0123456789abcdefABCDEF-:" }

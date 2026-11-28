@@ -134,9 +134,7 @@ class AndroidWifiScanner(
             } catch (_: Exception) {
                 false
             }
-            if (rootAccepted) {
-                onScanAccepted()
-            } else synchronized(scanLock) {
+            if (!rootAccepted) synchronized(scanLock) {
                 if (requestId == currentRequest && _isScanning.value) {
                     val accepted = try {
                         platformStartScan()

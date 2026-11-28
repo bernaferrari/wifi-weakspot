@@ -19,7 +19,7 @@ class AndroidDnsClient(
         server: String?
     ): DnsResult = withContext(Dispatchers.IO) {
         val start = System.nanoTime()
-        if (server != null || recordType !in setOf(DnsRecordType.A, DnsRecordType.AAAA)) {
+        if (server != null || recordType != DnsRecordType.A && recordType != DnsRecordType.AAAA) {
             return@withContext DnsResult(query, "System resolver", emptyList(), 0L, false,
                 "Only A and AAAA records through the system resolver are supported.")
         }

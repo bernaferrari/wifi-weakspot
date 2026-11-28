@@ -53,9 +53,22 @@ private val ReplyTime = Regex("""time=([0-9.]+) ms""")
 
 /** Private addresses are on your own network; everything else is out on the internet. */
 internal fun isLocalAddress(target: String): Boolean {
-    val parts = target.split('.').mapNotNull { it.toIntOrNull() }
-    if (parts.size != 4) return target.endsWith(".local") || target.endsWith(".lan")
-    return parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) || (parts[0] == 172 && parts[1] in 16..31)
+    val host = target.trim().lowercase().removeSurrounding("[", "]").substringBefore('%')
+    if (host == "localhost" || host.endsWith(".local") || host.endsWith(".lan")) return true
+    if (':' in host) {
+        val firstGroup = host.substringBefore(':')
+        return host == "::1" ||
+            firstGroup == "fe80" ||
+            (firstGroup.length == 4 && (firstGroup.startsWith("fc") || firstGroup.startsWith("fd")) &&
+                firstGroup.all { it in '0'..'9' || it in 'a'..'f' })
+    }
+    val parts = host.split('.')
+    if (parts.size != 4) return false
+    val octets = parts.map { part -> part.toIntOrNull()?.takeIf { it in 0..255 && part == it.toString() } ?: return false }
+    return octets[0] == 10 || octets[0] == 127 ||
+        (octets[0] == 169 && octets[1] == 254) ||
+        (octets[0] == 192 && octets[1] == 168) ||
+        (octets[0] == 172 && octets[1] in 16..31)
 }
 
 /** Ping verdicts, judged more strictly for devices at home than for servers across the internet. */

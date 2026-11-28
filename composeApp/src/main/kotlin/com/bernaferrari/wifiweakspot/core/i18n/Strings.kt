@@ -39,9 +39,11 @@ enum class AppLanguage(val tag: String, val strings: Strings) {
 
 }
 
+private val CatalogsByTag = AppLanguage.entries.associate { it.tag to it.strings }
+
 /** The catalog for [locale], falling back to English for languages the app doesn't ship. */
-fun stringsFor(locale: Locale = Locale.current): Strings =
-    resolveCatalog(locale.toLanguageTag(), AppLanguage.entries.associate { it.tag to it.strings })
+fun stringsFor(locale: Locale): Strings =
+    resolveCatalog(locale.toLanguageTag(), CatalogsByTag)
 
 /** Match full BCP 47 tags before language fallbacks; never substitute a different script. */
 internal fun resolveCatalog(tag: String, catalogs: Map<String, Strings>): Strings {
@@ -73,9 +75,10 @@ internal fun resolveCatalog(tag: String, catalogs: Map<String, Strings>): String
  * Strings for code outside composition (view models, services, exports). Reads the current
  * locale on every call, so a language change applies the next time the text is built.
  */
-val appStrings: Strings get() = stringsFor()
+val appStrings: Strings
+    @Suppress("DEPRECATION") get() = stringsFor(Locale.current)
 
-val LocalStrings = staticCompositionLocalOf { stringsFor() }
+val LocalStrings = staticCompositionLocalOf { appStrings }
 
 /** Strings inside composition: `strings.analyze.title`. */
 val strings: Strings

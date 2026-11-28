@@ -19,6 +19,7 @@ import org.junit.Test
 class AndroidWifiScannerTest {
     @After fun cleanup() = unmockkAll()
 
+    @Suppress("DEPRECATION")
     @Test fun countsAcceptedRequestsFromBothEntryPointsButNotRejections() = runTest {
         mockkStatic(ContextCompat::class)
         mockkStatic(SystemClock::class)
@@ -45,6 +46,7 @@ class AndroidWifiScannerTest {
         assertNull(scanner.awaitNextScan(1)) // Accepted, but no fresh broadcast arrives.
         assertEquals(2, accepted)
     }
+    @Suppress("DEPRECATION")
     @Test fun rootScanFailureFallsBackToPlatformScan() = runTest {
         mockkStatic(ContextCompat::class)
         mockkStatic(SystemClock::class)
@@ -63,5 +65,26 @@ class AndroidWifiScannerTest {
         assertTrue(scanner.startScan())
         io.mockk.verify(timeout = 1_000, exactly = 1) { wifi.startScan() }
     }
+    @Suppress("DEPRECATION")
+    @Test fun successfulRootScanDoesNotConsumePlatformQuota() = runTest {
+        mockkStatic(ContextCompat::class)
+        mockkStatic(SystemClock::class)
+        every { ContextCompat.checkSelfPermission(any(), any()) } returns PackageManager.PERMISSION_GRANTED
+        every { SystemClock.elapsedRealtimeNanos() } returns 1_000_000L
+        val wifi = mockk<WifiManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true)
+        every { context.applicationContext } returns context
+        every { context.getSystemService(Context.WIFI_SERVICE) } returns wifi
+        val root = mockk<RootAccess>()
+        every { root.isEnabled } returns true
+        coEvery { root.requestScan() } returns true
+        var accepted = 0
+        val scanner = AndroidWifiScanner(context, root) { accepted++ }
 
+        assertTrue(scanner.startScan())
+        io.mockk.coVerify(timeout = 1_000) { root.requestScan() }
+        Thread.sleep(20)
+        assertEquals(0, accepted)
+        io.mockk.verify(exactly = 0) { wifi.startScan() }
+    }
 }

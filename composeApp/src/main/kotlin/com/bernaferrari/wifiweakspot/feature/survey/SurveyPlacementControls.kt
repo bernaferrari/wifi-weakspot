@@ -68,13 +68,28 @@ internal fun SurveyPlacementControls(
         text = {
             Column {
                 Text(s.horizontalPosition)
-                Slider(cursor.x, onValueChange = { onPositionChanged(cursor.copy(x = it)) },
-                    modifier = Modifier.semantics { contentDescription = s.horizontalPosition })
+                PositionSlider(
+                    position = cursor.x,
+                    label = s.horizontalPosition,
+                    onPositionChanged = { onPositionChanged(cursor.copy(x = it)) }
+                )
                 Text(s.verticalPosition)
-                Slider(cursor.y, onValueChange = { onPositionChanged(cursor.copy(y = it)) },
-                    modifier = Modifier.semantics { contentDescription = s.verticalPosition })
+                PositionSlider(
+                    position = cursor.y,
+                    label = s.verticalPosition,
+                    onPositionChanged = { onPositionChanged(cursor.copy(y = it)) }
+                )
             }
         },
         confirmButton = { TextButton(onClick = { choosePosition = false }) { Text(strings.common.close) } }
     )
+}
+
+@Composable
+private fun PositionSlider(position: Float, label: String, onPositionChanged: (Float) -> Unit) {
+    val state = remember { SliderState(position) }
+    LaunchedEffect(position) {
+        if (state.value != position) state.value = position
+    }
+    Slider(state = state, onValueChange = { state.value = it; onPositionChanged(it) }, modifier = Modifier.semantics { contentDescription = label })
 }

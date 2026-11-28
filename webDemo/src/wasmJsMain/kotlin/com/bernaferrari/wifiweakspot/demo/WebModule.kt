@@ -7,7 +7,11 @@ import org.koin.dsl.module
 
 val webModule = module {
     includes(simulationModule)
-    single<ExportManager> { ExportManager { _, _ -> } }
+    single<ExportManager> {
+        object : ExportManager {
+            override suspend fun exportCsv(lines: List<String>, fileName: String, chooserTitle: String) = Unit
+        }
+    }
     single<PlatformActions> { WebPlatformActions() }
     single<PlatformTheme> { WebPlatformTheme() }
 }

@@ -36,6 +36,11 @@ class AndroidBackupService(
         try {
             return withContext(Dispatchers.IO) {
                 mutex.withLock {
+                    runCatching {
+                        val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+                        context.cacheDir.listFiles { file -> file.name.startsWith("backup-") && file.name.endsWith(".zip") && file.lastModified() < cutoff }
+                            ?.forEach { it.delete() }
+                    }
                     rooms.migrateLegacyIfNeeded()
                     recoverPendingImportsLocked()
                     val images = mutableMapOf<String, File>()

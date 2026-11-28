@@ -243,7 +243,7 @@ fun OverviewScreen(
         val favorites by settings.favoriteBssids.collectAsState(initial = emptySet())
         androidx.compose.material3.ModalBottomSheet(
             onDismissRequest = { showConnectionDetail = false },
-            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))
         ) {
             com.bernaferrari.wifiweakspot.feature.analyze.WifiDetailScreen(
                 network = network,

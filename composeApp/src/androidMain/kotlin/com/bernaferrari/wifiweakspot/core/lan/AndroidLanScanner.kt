@@ -7,6 +7,9 @@ import com.bernaferrari.wifiweakspot.core.model.lan.LanDevice
 import com.bernaferrari.wifiweakspot.core.model.lan.LanScanResult
 import com.bernaferrari.wifiweakspot.core.wifi.getVendorName
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
@@ -29,11 +32,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class AndroidLanScanner(
     private val context: Context
 ) : LanScanner {
+    private val WhitespaceRegex = Regex("\\s+")
     private val mdns = AndroidMdnsDiscovery(context)
 
     private val _scanProgress = MutableStateFlow(0f)
@@ -96,12 +101,22 @@ class AndroidLanScanner(
         try {
             // Devices name themselves over mDNS while the sweep runs; it costs no extra time.
             val announced = coroutineScope {
-                val sweeping = java.util.concurrent.atomic.AtomicBoolean(true)
-                val listening = async(Dispatchers.IO) {
-                    runCatching { mdns.discover(keepListening = { sweeping.get() && !isCancelled }, isCancelled = { isCancelled }) }.getOrDefault(emptyList())
+                val finished = AtomicBoolean(false)
+                val cancellationGuard = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try { awaitCancellation() } finally { if (!finished.get()) cancel() }
                 }
-                try { sweep(hosts, reached) } finally { sweeping.set(false) }
-                listening.await()
+                try {
+                    val sweeping = AtomicBoolean(true)
+                    val listening = async(Dispatchers.IO) {
+                        runCatching { mdns.discover(keepListening = { sweeping.get() && !isCancelled }, isCancelled = { isCancelled }) }.getOrDefault(emptyList())
+                    }
+                    try { sweep(hosts, reached) } finally { sweeping.set(false) }
+                    val result = listening.await()
+                    finished.set(true)
+                    result
+                } finally {
+                    cancellationGuard.cancel()
+                }
             }.filter { it.ip in hostSet || it.ip == ownIp }.associateBy { it.ip }
             val arp = readArpTable()
             currentCoroutineContext().ensureActive()
@@ -139,7 +154,7 @@ class AndroidLanScanner(
                 id = started,
                 timestamp = started,
                 subnet = subnetLabel,
-                devices = devices.sortedBy { ipv4ToInt(it.ipAddress) ?: 0 },
+                devices = devices.sortedBy { ipv4ToInt(it.ipAddress)?.toUInt() ?: UInt.MAX_VALUE },
                 durationMs = System.currentTimeMillis() - started
             )
         } finally {
@@ -209,6 +224,7 @@ class AndroidLanScanner(
         } finally {
             process?.let { activeProcesses.remove(it) }
             process?.destroy()
+            if (process?.isAlive == true) process.destroyForcibly()
         }
     }
 
@@ -253,7 +269,7 @@ class AndroidLanScanner(
                 while (true) {
                     if (isCancelled) break
                     val line = reader.readLine() ?: break
-                    val tokens = line.split(Regex("\\s+"))
+                    val tokens = line.split(WhitespaceRegex)
                     if (tokens.size < 4) continue
                     val ip = tokens[0]
                     val flags = tokens[2]

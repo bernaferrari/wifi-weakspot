@@ -6,6 +6,7 @@ import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyProjectEntity
 import com.bernaferrari.wifiweakspot.core.export.ExportManager
+import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.export.csvField
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.WifiScanner
@@ -389,7 +390,7 @@ class SurveyViewModel(
         _currentPosition.value = null
     }
 
-    fun exportProject() {
+    fun exportProject(chooserTitle: String = appStrings.domain.exportFileChooserTitle) {
         val projectId = _currentProjectId.value ?: return
         viewModelScope.launch {
             try {
@@ -403,7 +404,7 @@ class SurveyViewModel(
                 points.forEach { p -> csv += listOf(p.timestamp, p.x, p.y, p.rssi, csvField(p.ssid ?: ""),
                     csvField(p.bssid ?: ""), p.floorId, csvField(p.label ?: "")).joinToString(",") }
                 val safeName = project.name.replace(Regex("[^A-Za-z0-9._-]+"), "_")
-                exportManager.exportCsv(csv, "Survey_${safeName}_${com.bernaferrari.wifiweakspot.core.util.nowMillis()}")
+                exportManager.exportCsv(csv, "Survey_${safeName}_${com.bernaferrari.wifiweakspot.core.util.nowMillis()}", chooserTitle)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) { _message.value = SurveyMessage.CouldNotExportProject }

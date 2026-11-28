@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +57,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
-fun App(locale: androidx.compose.ui.text.intl.Locale = androidx.compose.ui.text.intl.Locale.current) {
+fun App(locale: androidx.compose.ui.text.intl.Locale = LocalLocale.current) {
     val settingsRepository: SettingsRepository = koinInject()
     val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
     val signalDisplay by settingsRepository.signalDisplay.collectAsState(initial = com.bernaferrari.wifiweakspot.core.wifi.SignalDisplay.Percentage)
@@ -89,7 +90,6 @@ fun App(locale: androidx.compose.ui.text.intl.Locale = androidx.compose.ui.text.
                     scope.launch { settingsRepository.setOnboardingDone() }
                 })
                 true -> MainAppContent(
-                    hapticsEnabled = hapticsEnabled,
                     canScanWifi = permissionState.canScanWifi,
                     onRequestScanPermission = requestScanPermission,
                     onOpenSettings = permissionGate::openAppSettings
@@ -144,7 +144,6 @@ fun PermissionRequiredScreen(
  */
 @Composable
 fun MainAppContent(
-    hapticsEnabled: Boolean = true,
     canScanWifi: Boolean = false,
     onRequestScanPermission: () -> Unit = {},
     onOpenSettings: () -> Unit = {}

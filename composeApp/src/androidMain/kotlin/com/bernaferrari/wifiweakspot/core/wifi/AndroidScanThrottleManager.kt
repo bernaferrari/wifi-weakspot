@@ -72,8 +72,8 @@ class AndroidScanThrottleManager(
                 scanTimestamps.add(now)
                 pruneOldTimestampsInternal(now)
                 persistTimestamps()
+                updateStateLocked()
             }
-            updateState()
         }
     }
 
@@ -81,8 +81,8 @@ class AndroidScanThrottleManager(
         scope.launch {
             mutex.withLock {
                 pruneOldTimestampsInternal(System.currentTimeMillis())
+                updateStateLocked()
             }
-            updateState()
         }
     }
 
@@ -91,19 +91,20 @@ class AndroidScanThrottleManager(
         scanTimestamps.removeAll { !scanStillCounts(it, now, WINDOW_MS) }
     }
 
-    private suspend fun updateState() {
-        mutex.withLock {
-            val setup = readSetupStatus()
-            _setupStatus.value = setup
-            val state = if (setup.isUnlimited) ThrottleState.Unlimited
-                else scanQuotaState(scanTimestamps, System.currentTimeMillis(), MAX_SCANS, WINDOW_MS)
-            _throttleState.value = state
-            if (state is ThrottleState.Exhausted) {
-                if (countdownJob == null) startCountdown()
-            } else {
-                countdownJob?.cancel()
-                countdownJob = null
-            }
+    private suspend fun updateState() = mutex.withLock { updateStateLocked() }
+
+    /** Caller holds [mutex]. */
+    private fun updateStateLocked() {
+        val setup = readSetupStatus()
+        _setupStatus.value = setup
+        val state = if (setup.isUnlimited) ThrottleState.Unlimited
+            else scanQuotaState(scanTimestamps, System.currentTimeMillis(), MAX_SCANS, WINDOW_MS)
+        _throttleState.value = state
+        if (state is ThrottleState.Exhausted) {
+            if (countdownJob == null) startCountdown()
+        } else {
+            countdownJob?.cancel()
+            countdownJob = null
         }
     }
 

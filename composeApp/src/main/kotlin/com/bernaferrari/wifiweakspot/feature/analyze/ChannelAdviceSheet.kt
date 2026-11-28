@@ -38,7 +38,7 @@ internal fun ChannelAdviceSheet(snapshot: ChannelAdviceSnapshot, onDismiss: () -
     val scheme = MaterialTheme.colorScheme
     val comparisons = scores.filter { it.channelNumber in setOf(1, 6, 11, hint.channel) }
     val largest = comparisons.maxOfOrNull { it.score }?.coerceAtLeast(1.0) ?: 1.0
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(

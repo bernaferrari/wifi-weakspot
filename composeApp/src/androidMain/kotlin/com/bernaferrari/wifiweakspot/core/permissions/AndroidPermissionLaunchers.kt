@@ -6,7 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,7 +30,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
     val gate: PermissionGate = koinInject()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pending = remember { arrayOfNulls<(Boolean) -> Unit>(3) }
+    val pending = remember { arrayOfNulls<(Boolean) -> Unit>(1) }
     val startedAt = remember { longArrayOf(0L) }
     // Saved with the screen: Android may rebuild it while the picker is open, and the photo must
     // still reach the map it was picked for.
@@ -54,7 +53,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         scope.launch {
             // Copy into private storage; the temporary picker grant need not survive a restart.
             val path = withContext(Dispatchers.IO) {
-                runCatching {
+                try {
                     val folder = File(context.filesDir, "survey_floorplans").apply { mkdirs() }
                     val file = File(folder, "floorplan_${target}_${System.currentTimeMillis()}")
                     try {
@@ -74,10 +73,15 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
                         val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
                         require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Image unreadable" }
+                        require(bounds.outWidth.toLong() * bounds.outHeight <= 100_000_000L) { "Image too large" }
                         storeUpright(file, bounds.outMimeType)
                         file.absolutePath
                     } catch (error: Throwable) { file.delete(); throw error }
-                }.getOrNull()
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
             }
             if (path != null) floorplanPick.value = FloorplanPick(target, path)
         }

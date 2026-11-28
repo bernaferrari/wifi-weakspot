@@ -1,7 +1,11 @@
 package com.bernaferrari.wifiweakspot.core.export
 
-fun interface ExportManager {
-    suspend fun exportCsv(lines: List<String>, fileName: String)
+interface ExportManager {
+    suspend fun exportCsv(
+        lines: List<String>,
+        fileName: String,
+        chooserTitle: String = com.bernaferrari.wifiweakspot.core.i18n.appStrings.domain.exportFileChooserTitle
+    )
 }
 
 /** Quote a text field and keep untrusted names from being interpreted as spreadsheet formulas.

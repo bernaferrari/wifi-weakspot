@@ -31,7 +31,7 @@ import org.koin.core.context.startKoin
 /** The real app, with the phone's radios and storage simulated. */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    document.documentElement?.setAttribute("lang", androidx.compose.ui.text.intl.Locale.current.toLanguageTag())
+    document.documentElement?.setAttribute("lang", window.navigator.language)
     document.title = "WiFi Weakspot · ${com.bernaferrari.wifiweakspot.core.i18n.appStrings.settings.tagline}"
     val koin = startKoin { modules(sharedModule, webModule) }.koin
     // Exercise first-frame preference state across navigation with a simulated disk-read delay.
