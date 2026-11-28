@@ -51,20 +51,37 @@ private const val MaxLines = 8
 fun SignalHistoryGraph(
     history: SignalTimeline,
     networks: List<WifiNetwork>,
+    modifier: Modifier = Modifier,
     selectedNetwork: WifiNetwork? = null,
     connectedBssid: String? = null,
-    modifier: Modifier = Modifier,
     allowVerticalScrubbing: Boolean = false,
     onNetworkSelected: ((WifiNetwork?) -> Unit)? = null
 ) {
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
-    val common = strings.common
-    val sharedCatalog = strings
-    val s = strings.analyze
+    val currentStrings = strings
+    val common = currentStrings.common
+    val s = currentStrings.analyze
     val measurer = rememberTextMeasurer()
     val scheme = MaterialTheme.colorScheme
-    val zones = SignalQuality.entries.associateWith { signalColors(it).container }
+    val excellentZone = signalColors(SignalQuality.Excellent).container
+    val goodZone = signalColors(SignalQuality.Good).container
+    val fairZone = signalColors(SignalQuality.Fair).container
+    val weakZone = signalColors(SignalQuality.Weak).container
+    val deadZone = signalColors(SignalQuality.DeadZone).container
+    val zones = remember(excellentZone, goodZone, fairZone, weakZone, deadZone) {
+        mapOf(
+            SignalQuality.Excellent to excellentZone,
+            SignalQuality.Good to goodZone,
+            SignalQuality.Fair to fairZone,
+            SignalQuality.Weak to weakZone,
+            SignalQuality.DeadZone to deadZone
+        )
+    }
+    val zoneStops = remember(zones) { zoneStops(zones) }
     val labelStyle = MaterialTheme.typography.labelSmall
+    val nowLayout = remember(s.axisNow, labelStyle, measurer, scheme.onSurfaceVariant) { measurer.measure(s.axisNow, labelStyle.copy(color = scheme.onSurfaceVariant), maxLines = 1) }
+    val arrowPath = remember { Path() }
+    val linePath = remember { Path() }
     val nameStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
     var snapshotNetworks by remember { mutableStateOf<List<WifiNetwork>?>(null) }
     val displayNetworks = snapshotNetworks ?: networks
@@ -162,7 +179,7 @@ fun SignalHistoryGraph(
                 .onSizeChanged { canvasSize = Size(it.width.toFloat(), it.height.toFloat()) }
                 .semantics {
                     contentDescription = s.signalHistoryDescription(shown.size)
-                    stateDescription = if (index == null) s.historyLive else s.historyPaused(inspected?.ssid?.ifBlank { common.hiddenNetwork } ?: sharedCatalog.common.network, value?.let { display.reading(it) }, samples - 1 - index)
+                    stateDescription = if (index == null) s.historyLive else s.historyPaused(inspected?.ssid?.ifBlank { common.hiddenNetwork } ?: common.network, value?.let { display.reading(it) }, samples - 1 - index)
                     customActions = listOf(
                         CustomAccessibilityAction(s.strongerNetwork) { inspectNetwork(-1) },
                         CustomAccessibilityAction(s.weakerNetwork) { inspectNetwork(1) },
@@ -205,7 +222,7 @@ fun SignalHistoryGraph(
                 }
         ) {
             val plot = timelinePlot(size.width, size.height, this, insets)
-            drawZones(plot, zones)
+            drawZones(plot, zoneStops)
             drawSignalAxis(s.axisSignal, plot, measurer, labelStyle.copy(color = scheme.onSurfaceVariant), scheme.outlineVariant, scheme.outline)
             // "——→ Now": an arrow ending at now already says this is time, so the axis needs no name.
             // A name in the left column would read as the bottom of the Signal axis above it.
@@ -213,14 +230,14 @@ fun SignalHistoryGraph(
             val arrowEnd = plot.right
             val head = 5.dp.toPx()
             drawLine(scheme.outlineVariant, Offset(plot.left, plot.bottom), Offset(arrowEnd, plot.bottom), strokeWidth = 1.dp.toPx())
-            drawPath(Path().apply {
+            arrowPath.reset()
+            drawPath(arrowPath.apply {
                 moveTo(arrowEnd + 1.dp.toPx(), plot.bottom)
                 lineTo(arrowEnd - head, plot.bottom - head * 0.8f)
                 lineTo(arrowEnd - head, plot.bottom + head * 0.8f)
                 close()
             }, scheme.outline)
-            val now = measurer.measure(s.axisNow, labelStyle.copy(color = axisInk), maxLines = 1)
-            drawText(now, topLeft = Offset(plot.right - now.size.width, plot.bottom + 6.dp.toPx()))
+            drawText(nowLayout, topLeft = Offset(plot.right - nowLayout.size.width, plot.bottom + 6.dp.toPx()))
             val step = plot.width / (samples - 1)
             val focus = inspectedBssid.takeIf { cursor != null } ?: selected?.bssid
             val labels = mutableListOf<Rect>()
@@ -229,7 +246,8 @@ fun SignalHistoryGraph(
                 val emphasized = network.bssid == focus || network.bssid.equals(connectedBssid, true)
                 val color = palette.color(network.bssid).copy(alpha = if (focus != null && network.bssid != focus) 0.25f else 1f)
                 fun point(i: Int, rssi: Int) = Offset(plot.left + i * step, plot.bottom - plot.height * dbmToFraction(rssi.toFloat()))
-                val path = Path().apply {
+                linePath.reset()
+                val path = linePath.apply {
                     var previous: Offset? = null
                     values.forEachIndexed { i, observation ->
                     val rssi = observation?.rssi
@@ -290,7 +308,7 @@ fun SignalHistoryGraph(
                     when {
                         index == null -> s.tapLineToCompare
                         value == null -> s.noReadingAtPoint
-                        else -> s.inspectedReading(display.reading(value), SignalQuality.of(value).label, samples - 1 - index)
+                        else -> s.inspectedReading(display.reading(value), SignalQuality.of(value).label(currentStrings), samples - 1 - index)
                     },
                     style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis
                 )

@@ -120,7 +120,7 @@ fun HistoryScreen(
     val catalog = com.bernaferrari.wifiweakspot.core.i18n.strings
     val data by remember(dao, catalog) {
         combine(dao.getRecentWifiScans(), dao.getAllLanDevices(), dao.getToolHistory(), dao.getSpeedTestHistory()) { scans, devices, tools, speed ->
-            HistoryData(buildHistory(scans, devices, tools, speed), routerTests(speed))
+            HistoryData(buildHistory(scans, devices, tools, speed, catalog), routerTests(speed))
         }.flowOn(Dispatchers.Default)
     }.collectAsStateWithLifecycle(initialValue = null)
 
@@ -175,7 +175,7 @@ fun HistoryScreen(
         }
         val kinds = HistoryKind.entries.filter { kind -> loaded.entries.any { it.kind == kind } }
         val visible = if (filter == null) loaded.entries else loaded.entries.filter { it.kind == filter }
-        val days = visible.groupBy { dayLabel(it.timestamp) }
+        val days = visible.groupBy { dayLabel(it.timestamp, strings = catalog) }
         val showTrend = loaded.routerTests.isNotEmpty() && (filter == null || filter == HistoryKind.Speed)
 
         LazyColumn(
@@ -264,7 +264,7 @@ private fun KindFilters(kinds: List<HistoryKind>, selected: HistoryKind?, onSele
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(kind) },
-                label = { Text(kind?.label ?: strings.history.filterAll) },
+                label = { Text(kind?.label(strings) ?: strings.history.filterAll) },
                 leadingIcon = if (isSelected) {
                     { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
                 } else null
@@ -356,7 +356,7 @@ private fun RouterTrendCard(points: List<RouterTestPoint>, onClick: () -> Unit, 
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    momentLabel(latest.timestamp),
+                    momentLabel(latest.timestamp, strings),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -379,7 +379,7 @@ private fun RouterTrendCard(points: List<RouterTestPoint>, onClick: () -> Unit, 
                 }
                 // The verdict reads as a sentence, tinted by how it went, instead of a pill.
                 Text(
-                    latest.verdict.headline,
+                    latest.verdict.headline(strings),
                     style = MaterialTheme.typography.titleMedium,
                     color = signalColors(latest.verdict.quality).accent
                 )
@@ -387,7 +387,7 @@ private fun RouterTrendCard(points: List<RouterTestPoint>, onClick: () -> Unit, 
             if (points.size >= 2) {
                 RouterTrendBars(points.takeLast(MaxTrendBars), Modifier.fillMaxWidth().height(88.dp))
             }
-            if (points.size >= 2) Text(trendInsight(points), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (points.size >= 2) Text(trendInsight(points, strings), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -446,7 +446,7 @@ private fun HistoryDetailSheet(entry: HistoryEntry, onDismiss: () -> Unit) {
                     EntryIcon(entry, 56.dp)
                     Column(Modifier.weight(1f)) {
                         Text(entry.title, style = MaterialTheme.typography.headlineSmall)
-                        Text(momentLabel(entry.timestamp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(momentLabel(entry.timestamp, strings), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -467,7 +467,7 @@ private fun HistoryDetailSheet(entry: HistoryEntry, onDismiss: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            entry.verdict?.let { Text(it.headline, style = MaterialTheme.typography.titleMedium) }
+                            entry.verdict?.let { Text(it.headline(strings), style = MaterialTheme.typography.titleMedium) }
                             Text(note, style = MaterialTheme.typography.bodyMedium)
                         }
                     }

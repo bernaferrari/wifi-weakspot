@@ -50,7 +50,7 @@ fun SpotHistorySheet(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(current.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     Text(
-                        strings.survey.savedAt(relativeTime(current.timestamp)),
+                        strings.survey.savedAt(relativeTime(current.timestamp, strings = strings)),
                         style = MaterialTheme.typography.bodyLarge,
                         color = scheme.onSurfaceVariant
                     )
@@ -59,8 +59,8 @@ fun SpotHistorySheet(
 
             // What the signal there means in practice, plus how it moved since the last check.
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("${current.quality.headline} · ${current.averageRssi} dBm", style = MaterialTheme.typography.titleMedium, color = signalColors(current.quality).accent)
-                Text(current.quality.explanation, style = MaterialTheme.typography.bodyLarge)
+                Text("${current.quality.headline(strings)} · ${current.averageRssi} dBm", style = MaterialTheme.typography.titleMedium, color = signalColors(current.quality).accent)
+                Text(current.quality.explanation(strings), style = MaterialTheme.typography.bodyLarge)
                 // One practical idea when it's weak, nothing when it's fine.
                 if (current.quality.isProblem) Text(
                     strings.survey.moveRouterTip,
@@ -92,8 +92,8 @@ fun SpotHistorySheet(
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = earlier.size),
                             colors = ListItemDefaults.colors(containerColor = scheme.surfaceContainerHigh, disabledContainerColor = scheme.surfaceContainerHigh, disabledContentColor = scheme.onSurface),
                             leadingContent = { WifiBadge(reading.averageRssi, size = 36.dp) },
-                            supportingContent = { Text("${relativeTime(reading.timestamp)} · ${bandLabel(reading.frequencyMhz)}") }
-                        ) { Text(reading.quality.headline) }
+                            supportingContent = { Text("${relativeTime(reading.timestamp, strings = strings)} · ${bandLabel(reading.frequencyMhz, strings)}") }
+                        ) { Text(reading.quality.headline(strings)) }
                     }
                 }
             }

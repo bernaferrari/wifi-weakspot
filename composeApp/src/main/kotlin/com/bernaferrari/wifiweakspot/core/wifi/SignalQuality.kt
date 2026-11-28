@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.core.wifi
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import kotlin.math.roundToInt
 /**
@@ -15,7 +16,9 @@ enum class SignalQuality(val minRssi: Int) {
     Weak(-82),
     DeadZone(Int.MIN_VALUE);
 
-    val label: String get() = with(appStrings.domain) {
+    val label: String get() = label(appStrings)
+
+    fun label(strings: Strings): String = with(strings.domain) {
         when (this@SignalQuality) {
             Excellent -> qualityExcellentLabel
             Good -> qualityGoodLabel
@@ -25,7 +28,9 @@ enum class SignalQuality(val minRssi: Int) {
         }
     }
 
-    val headline: String get() = with(appStrings.domain) {
+    val headline: String get() = headline(appStrings)
+
+    fun headline(strings: Strings): String = with(strings.domain) {
         when (this@SignalQuality) {
             Excellent -> qualityExcellentHeadline
             Good -> qualityGoodHeadline
@@ -35,7 +40,9 @@ enum class SignalQuality(val minRssi: Int) {
         }
     }
 
-    val explanation: String get() = with(appStrings.domain) {
+    val explanation: String get() = explanation(appStrings)
+
+    fun explanation(strings: Strings): String = with(strings.domain) {
         when (this@SignalQuality) {
             Excellent -> qualityExcellentExplanation
             Good -> qualityGoodExplanation

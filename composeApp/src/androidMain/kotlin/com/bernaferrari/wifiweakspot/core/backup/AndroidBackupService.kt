@@ -3,14 +3,16 @@ package com.bernaferrari.wifiweakspot.core.backup
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.DocumentsContract
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import androidx.room.Transactor.SQLiteTransactionType
 import com.bernaferrari.wifiweakspot.core.database.WifiWeakspotDatabase
 import com.bernaferrari.wifiweakspot.core.database.entities.BackupImportEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.toEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.toRoomReading
 import com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository
-import com.bernaferrari.wifiweakspot.core.rooms.RoomReading
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -18,10 +20,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.serialization.encodeToString
 
 class AndroidBackupService(
     private val context: Context,
@@ -36,13 +36,14 @@ class AndroidBackupService(
         try {
             return withContext(Dispatchers.IO) {
                 mutex.withLock {
+                    rooms.migrateLegacyIfNeeded()
                     recoverPendingImportsLocked()
                     val images = mutableMapOf<String, File>()
-                    val projects = database.useReaderConnection { connection ->
+                    val (projects, roomReadings) = database.useReaderConnection { connection ->
                         connection.withTransaction(SQLiteTransactionType.DEFERRED) {
                             val points = dao.snapshotSurveyPoints().groupBy { it.projectId }
                             val owned = File(context.filesDir, "survey_floorplans").canonicalFile
-                            dao.snapshotSurveyProjects().mapIndexed { index, project ->
+                            val exportedProjects = dao.snapshotSurveyProjects().mapIndexed { index, project ->
                                 val entry = project.imagePath?.let { path ->
                                     val file = File(path).canonicalFile
                                     require(file.parentFile == owned && file.isFile) { "Floor plan unavailable" }
@@ -50,11 +51,12 @@ class AndroidBackupService(
                                 }
                                 project.backup(points[project.id].orEmpty(), entry)
                             }
+                            exportedProjects to dao.snapshotRoomReadings().map { it.toRoomReading() }
                         }
                     }
                     val archive = BackupArchive(
                         archiveId = UUID.randomUUID().toString(), createdAt = System.currentTimeMillis(),
-                        projects = projects, roomReadings = rooms.readings.first()
+                        projects = projects, roomReadings = roomReadings
                     )
                     val file = File.createTempFile("backup-", ".zip", context.cacheDir)
                     temporary = file
@@ -69,7 +71,7 @@ class AndroidBackupService(
     }
 
     override suspend fun discardExportDestination(destination: String) {
-        val uri = Uri.parse(destination)
+        val uri = destination.toUri()
         // The system create-document picker never overwrites an existing file.
         withContext(NonCancellable + Dispatchers.IO) {
             if (DocumentsContract.isDocumentUri(context, uri)) {
@@ -83,7 +85,7 @@ class AndroidBackupService(
             var written = false
             try {
                 withContext(Dispatchers.IO) {
-                    val uri = Uri.parse(destination)
+                    val uri = destination.toUri()
                     context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                         file.inputStream().use { it.copyTo(output) }
                     } ?: error("Backup destination unavailable")
@@ -100,12 +102,13 @@ class AndroidBackupService(
 
     override suspend fun restoreFrom(source: String): RestoreResult = withContext(Dispatchers.IO) {
         mutex.withLock {
+            rooms.migrateLegacyIfNeeded()
             recoverPendingImportsLocked()
             val staging = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { check(mkdirs()) }
             val ownedImages = mutableListOf<File>()
             var committed = false
             try {
-                val decoded = context.contentResolver.openInputStream(Uri.parse(source))?.use {
+                val decoded = context.contentResolver.openInputStream(source.toUri())?.use {
                     BackupZip.read(it, staging)
                 } ?: error("Backup source unavailable")
                 val archive = decoded.archive
@@ -123,21 +126,20 @@ class AndroidBackupService(
                     staged.copyTo(file)
                     file.absolutePath
                 }
-                // Once committed, the durable handoff is replayed on startup if the process dies.
                 // NonCancellable keeps cancellation from deleting files after a successful commit.
                 currentCoroutineContext().ensureActive()
                 withContext(NonCancellable) {
                     database.useWriterConnection { connection ->
                         connection.withTransaction(SQLiteTransactionType.IMMEDIATE) {
-                        archive.projects.forEach { project ->
-                            val id = dao.insertSurveyProject(project.toEntity(project.imageEntry?.let(paths::getValue)))
-                            project.points.forEach { dao.insertSurveyPoint(it.toEntity(id)) }
-                        }
-                        dao.insertBackupImport(BackupImportEntity(archive.archiveId, backupJson.encodeToString(archive.roomReadings)))
+                            archive.projects.forEach { project ->
+                                val id = dao.insertSurveyProject(project.toEntity(project.imageEntry?.let(paths::getValue)))
+                                project.points.forEach { dao.insertSurveyPoint(it.toEntity(id)) }
+                            }
+                            dao.insertMissingRoomReadings(archive.roomReadings.map { it.toEntity() })
+                            dao.insertBackupImport(BackupImportEntity(archive.archiveId, roomsJson = "[]", completed = true))
                         }
                     }
                     committed = true
-                    recoverPendingImportsLocked()
                 }
                 RestoreResult.Restored
             } finally {

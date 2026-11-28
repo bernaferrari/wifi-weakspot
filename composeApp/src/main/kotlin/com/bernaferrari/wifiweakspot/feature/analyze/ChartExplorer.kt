@@ -5,6 +5,7 @@ package com.bernaferrari.wifiweakspot.feature.analyze
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -41,7 +42,8 @@ internal fun ChartExplorer(
     history: SignalTimeline = emptyMap(),
     showHistory: Boolean,
     selectedNetwork: WifiNetwork?,
-    chartBounds: Modifier,
+    chartKey: Any,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onDismiss: () -> Unit
 ) {
     var here by remember { mutableStateOf<Pair<Int, List<WifiNetwork>>?>(null) }
@@ -77,7 +79,7 @@ internal fun ChartExplorer(
                 if (showHistory) {
                     SignalHistoryGraph(
                         history, networks, selectedNetwork = selectedNetwork, connectedBssid = connectedBssid,
-                        modifier = Modifier.fillMaxSize().padding(12.dp).then(chartBounds), allowVerticalScrubbing = true
+                        modifier = Modifier.fillMaxSize().padding(12.dp).chartSharedBounds(animatedVisibilityScope, chartKey, expanded = true), allowVerticalScrubbing = true
                     )
                     return@BoxWithConstraints
                 }
@@ -86,7 +88,7 @@ internal fun ChartExplorer(
                         networks = networks,
                         selectedBand = band,
                         connectedBssid = connectedBssid,
-                        modifier = modifier.then(chartBounds),
+                        modifier = modifier.chartSharedBounds(animatedVisibilityScope, chartKey, expanded = true),
                         animateEntrance = false,
                         onExplore = { channel, list -> here = channel to list },
                         initialChannel = connectedChannel
@@ -154,7 +156,7 @@ private fun ChannelNetworks(here: Pair<Int, List<WifiNetwork>>?, modifier: Modif
                 supportingContent = {
                     val home = frequencyToChannel(network.frequency)
                     // Wide networks reach this channel from another one; say where they actually sit.
-                    Text(if (home == channel) listOf(com.bernaferrari.wifiweakspot.core.wifi.SignalQuality.of(network.rssi).label, display.reading(network.rssi)).joinToString(" · ") else s.fromChannel(home, display.reading(network.rssi)))
+                    Text(if (home == channel) listOf(com.bernaferrari.wifiweakspot.core.wifi.SignalQuality.of(network.rssi).label(strings), display.reading(network.rssi)).joinToString(" · ") else s.fromChannel(home, display.reading(network.rssi)))
                 },
                 modifier = Modifier.animateItem()
             ) { Text(network.ssid.ifEmpty { common.hiddenNetwork }, maxLines = 1, overflow = TextOverflow.Ellipsis) }

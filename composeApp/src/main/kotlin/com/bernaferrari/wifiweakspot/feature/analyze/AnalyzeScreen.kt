@@ -120,7 +120,6 @@ import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.designsystem.component.ShapeIcon
 import com.bernaferrari.wifiweakspot.core.designsystem.component.polygon
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
-import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
 import com.bernaferrari.wifiweakspot.core.util.nowMillis
@@ -130,7 +129,6 @@ import com.bernaferrari.wifiweakspot.core.wifi.ThrottleState
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
 import com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel
-import com.bernaferrari.wifiweakspot.core.wifi.getVendorName
 import com.bernaferrari.wifiweakspot.core.wifi.isNetworkSecured
 import com.bernaferrari.wifiweakspot.core.wifi.rememberRadioState
 import com.bernaferrari.wifiweakspot.core.wifi.securityLabel
@@ -431,7 +429,7 @@ private fun NetworksContent(
                             enter = EnterTransition.None,
                             exit = if (reduceMotion) ExitTransition.None else fadeOut(tween(140, delayMillis = 80)),
                         ) {
-                            Box(Modifier.fillMaxSize().then(chartSharedBounds(chartKey, expanded = false))) {
+                            Box(Modifier.fillMaxSize().chartSharedBounds(this, chartKey, expanded = false)) {
                                 if (inBand.isEmpty()) {
                                     Text(
                                         strings.analyze.noBandNetworksNearby(band.label),
@@ -554,7 +552,8 @@ private fun NetworksContent(
                     history = history,
                     showHistory = showHistory,
                     selectedNetwork = selected,
-                    chartBounds = chartSharedBounds(chartKey, expanded = true),
+                    chartKey = chartKey,
+                    animatedVisibilityScope = this,
                     onDismiss = { showExplorer = false },
                 )
             }
@@ -572,9 +571,9 @@ private fun NetworksContent(
         detail?.let { network ->
             val scope = rememberCoroutineScope()
             val platform: com.bernaferrari.wifiweakspot.core.platform.PlatformActions = org.koin.compose.koinInject()
-            val common = strings.common
-            val sCatalog = strings
-            val s = strings.analyze
+            val currentStrings = strings
+            val common = currentStrings.common
+            val s = currentStrings.analyze
             ModalBottomSheet(onDismissRequest = { detail = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
                 WifiDetailScreen(
                     network = network,
@@ -591,10 +590,10 @@ private fun NetworksContent(
                     onShare = {
                         val text = buildString {
                             appendLine(network.ssid.ifEmpty { common.hiddenNetwork })
-                            appendLine(s.shareNetworkLine(network.rssi, frequencyToChannel(network.frequency), bandLabel(network.frequency)))
+                            appendLine(s.shareNetworkLine(network.rssi, frequencyToChannel(network.frequency), bandLabel(network.frequency, currentStrings)))
                             appendLine(network.bssid)
                         }
-                        platform.share(text, sCatalog.common.share)
+                        platform.share(text, common.share)
                     }
                 )
             }
@@ -697,13 +696,10 @@ private fun NetworkRow(
     modifier: Modifier = Modifier
 ) {
     val quality = SignalQuality.of(network.rssi)
-    val colors = signalColors(quality)
     val scheme = MaterialTheme.colorScheme
-    val vendor = remember(network.bssid) { getVendorName(network.bssid) }
     val protocol = securityLabel(network.capabilities.ifBlank { network.security })
     val secured = isNetworkSecured(network.capabilities) || isNetworkSecured(network.security)
     val common = strings.common
-    val sCatalog = strings
     val s = strings.analyze
     SegmentedListItem(
         onClick = onClick,
@@ -727,9 +723,9 @@ private fun NetworkRow(
                 }
                 Text(
                     // Guest or hidden names on your own radio need no more than that.
-                    if (isYourRouter) s.alsoYourRouter(quality.label)
+                    if (isYourRouter) s.alsoYourRouter(quality.label(strings))
                     else listOfNotNull(
-                        quality.label,
+                        quality.label(strings),
                         s.channelShort(frequencyToChannel(network.frequency)),
                         if (network.channelWidth > 20) "${network.channelWidth} MHz" else null
                     ).joinToString(" · "),

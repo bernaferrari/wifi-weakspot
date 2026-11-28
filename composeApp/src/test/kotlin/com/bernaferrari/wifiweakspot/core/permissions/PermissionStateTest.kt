@@ -5,20 +5,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PermissionStateTest {
-    @Test fun scanPermissionDoesNotRequireNearbyConnectionPermission() {
+    @Test fun wifiScanPermissionAllowsScanning() {
         val state = PermissionState(
             wifiScan = PermissionStatus.GRANTED,
-            location = PermissionStatus.GRANTED,
-            nearbyDevices = PermissionStatus.DENIED
+            location = PermissionStatus.DENIED
         )
         assertTrue(state.canScanWifi)
     }
 
-    @Test fun nearbyPermissionAloneDoesNotAllowLocationSensitiveScanning() {
+    @Test fun locationPermissionAllowsScanning() {
         val state = PermissionState(
             wifiScan = PermissionStatus.DENIED,
-            location = PermissionStatus.DENIED,
-            nearbyDevices = PermissionStatus.GRANTED
+            location = PermissionStatus.GRANTED
+        )
+        assertTrue(state.canScanWifi)
+    }
+
+    @Test fun scanRequiresWifiScanOrLocationPermission() {
+        val state = PermissionState(
+            wifiScan = PermissionStatus.DENIED,
+            location = PermissionStatus.DENIED
         )
         assertFalse(state.canScanWifi)
     }

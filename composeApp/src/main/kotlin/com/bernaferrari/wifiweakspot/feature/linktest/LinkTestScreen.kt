@@ -194,10 +194,10 @@ fun LinkTestScreen(
                 when (val s = stage) {
                     is LinkTestState.Done -> {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(s.result.verdict.headline, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                            Text(s.result.verdict.headline(strings), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             // One supporting line: how it compares with before, or what it means on a first run.
                             Text(
-                                if (history.size >= 2) com.bernaferrari.wifiweakspot.feature.history.trendInsight(history) else s.result.verdict.explanation,
+                                if (history.size >= 2) com.bernaferrari.wifiweakspot.feature.history.trendInsight(history, strings) else s.result.verdict.explanation(strings),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -215,7 +215,10 @@ fun LinkTestScreen(
                         OutlinedButton(onClick = { haptics.light(); viewModel.cancel() }, shapes = ButtonDefaults.shapes()) { Text(strings.common.cancel) }
                     }
                     is LinkTestState.Failed -> {
-                        Text(s.message, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+                        Text(when (s.error) {
+                            LinkTestError.ConnectFirst -> strings.history.connectFirst
+                            LinkTestError.CheckStopped -> strings.history.checkStopped
+                        }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
                     }
                     LinkTestState.Idle -> {
                         IdleInfo(status)
@@ -225,7 +228,12 @@ fun LinkTestScreen(
                 }
                 }
 
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                message?.let {
+                        Text(when (it) {
+                            LinkTestMessage.CouldNotSaveSpot -> strings.history.couldNotSaveSpot
+                            LinkTestMessage.HistoryNotSaved -> strings.history.historyNotSaved
+                        }, color = MaterialTheme.colorScheme.error)
+                    }
             }
             TextButton(
                 onClick = onOpenInternetTest,
@@ -348,7 +356,7 @@ private fun IdleInfo(status: NetworkStatus) {
         Text(
             buildString {
                 append(status.ssid.ifBlank { strings.survey.connectedWifi })
-                append(" · ${bandLabel(status.frequency)}")
+                append(" · ${bandLabel(status.frequency, strings)}")
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -372,7 +380,7 @@ private fun LastTestCard(points: List<com.bernaferrari.wifiweakspot.feature.hist
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(strings.history.lastTime, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(
-                    com.bernaferrari.wifiweakspot.feature.history.momentLabel(last.timestamp),
+                    com.bernaferrari.wifiweakspot.feature.history.momentLabel(last.timestamp, strings),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1
@@ -386,7 +394,7 @@ private fun LastTestCard(points: List<com.bernaferrari.wifiweakspot.feature.hist
                 )
                 // The verdict reads as a sentence under the number, tinted by how it went.
                 Text(
-                    last.verdict.headline,
+                    last.verdict.headline(strings),
                     style = MaterialTheme.typography.titleMedium,
                     color = signalColors(last.verdict.quality()).accent
                 )

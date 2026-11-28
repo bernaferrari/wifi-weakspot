@@ -29,5 +29,5 @@ val sharedModule = module {
     factory { WalkViewModel(get(), get()) }
 
     single { SettingsRepository(get()) }
-    single { RoomCheckRepository(get()) }
+    single { RoomCheckRepository(get(), get()) }
 }

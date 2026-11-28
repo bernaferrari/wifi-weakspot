@@ -103,13 +103,15 @@ fun rememberNetworkPalette(networks: List<WifiNetwork>, connectedBssid: String?)
     val leadOf = remember(groups) {
         groups.flatMap { group -> group.members.map { it.bssid.lowercase() to group.lead.bssid.lowercase() } }.toMap()
     }
-    val featured = groups
-        .map { it.lead }
-        .filterNot { connectedBssid != null && it.bssid.equals(connectedBssid, ignoreCase = true) }
-        .sortedByDescending { it.rssi }
-        .take(FeaturedNetworks)
-        .map { it.bssid.lowercase() }
-        .sorted()
+    val featured = remember(groups, connectedBssid) {
+        groups
+            .map { it.lead }
+            .filterNot { connectedBssid != null && it.bssid.equals(connectedBssid, ignoreCase = true) }
+            .sortedByDescending { it.rssi }
+            .take(FeaturedNetworks)
+            .map { it.bssid.lowercase() }
+            .sorted()
+    }
     return remember(palette, primary, quiet, connectedBssid, featured, leadOf) {
         NetworkPalette(featured.withIndex().associate { (i, id) -> id to palette[i % palette.size] }, connectedBssid, primary, quiet, leadOf)
     }
@@ -122,10 +124,10 @@ fun rememberNetworkPalette(networks: List<WifiNetwork>, connectedBssid: String?)
 @Composable
 fun ChannelGraph(
     networks: List<WifiNetwork>,
+    modifier: Modifier = Modifier,
     selectedBand: FrequencyBand = FrequencyBand.BAND_2_4,
     selectedNetwork: WifiNetwork? = null,
     connectedBssid: String? = null,
-    modifier: Modifier = Modifier,
     onNetworkSelected: ((WifiNetwork?) -> Unit)? = null,
     /**
      * Explore mode (the full-screen chart): drag or tap anywhere and a cursor snaps to the nearest
@@ -139,14 +141,14 @@ fun ChannelGraph(
     val explore = onExplore != null
     val channels = remember(selectedBand) { exploreChannels(selectedBand) }
     var cursorChannel by androidx.compose.runtime.saveable.rememberSaveable(selectedBand) {
-        androidx.compose.runtime.mutableStateOf(initialChannel?.takeIf { c -> channels.any { it.first == c } } ?: channels[channels.size / 2].first)
+        androidx.compose.runtime.mutableIntStateOf(initialChannel?.takeIf { c -> channels.any { it.first == c } } ?: channels[channels.size / 2].first)
     }
     val latestNetworks by androidx.compose.runtime.rememberUpdatedState(networks)
     if (explore) LaunchedEffect(cursorChannel, networks) {
         val center = channels.first { it.first == cursorChannel }.second
         // Everything a 20 MHz router on this channel would share airtime with, not just networks
         // centred on it: channel 4 overlaps both 2 and 6.
-        onExplore?.invoke(cursorChannel, latestNetworks.filter { n ->
+        onExplore(cursorChannel, latestNetworks.filter { n ->
             occupiedFrequencySegments(n).any { center - 10 < it.upperMhz && center + 10 > it.lowerMhz }
         }.sortedByDescending { it.rssi })
     }
@@ -161,7 +163,21 @@ fun ChannelGraph(
     val latestFocus by androidx.compose.runtime.rememberUpdatedState(focused)
     val haptics = com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback()
     val scheme = MaterialTheme.colorScheme
-    val zones = SignalQuality.entries.associateWith { signalColors(it).container }
+    val excellentZone = signalColors(SignalQuality.Excellent).container
+    val goodZone = signalColors(SignalQuality.Good).container
+    val fairZone = signalColors(SignalQuality.Fair).container
+    val weakZone = signalColors(SignalQuality.Weak).container
+    val deadZone = signalColors(SignalQuality.DeadZone).container
+    val zones = remember(excellentZone, goodZone, fairZone, weakZone, deadZone) {
+        mapOf(
+            SignalQuality.Excellent to excellentZone,
+            SignalQuality.Good to goodZone,
+            SignalQuality.Fair to fairZone,
+            SignalQuality.Weak to weakZone,
+            SignalQuality.DeadZone to deadZone
+        )
+    }
+    val zoneStops = remember(zones) { zoneStops(zones) }
     val labelStyle = MaterialTheme.typography.labelSmall
     val peakStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
 
@@ -178,10 +194,44 @@ fun ChannelGraph(
         }
     }
 
-    val sharedCatalog = strings
-
-    val s = strings.analyze
+    val currentStrings = strings
+    val common = currentStrings.common
+    val s = currentStrings.analyze
     val insets = chartInsets(textMeasurer, labelStyle)
+    val axisInk = scheme.onSurfaceVariant
+    val axisStyle = labelStyle.copy(color = axisInk)
+    val signalAxisLayout = remember(s.axisSignal, axisStyle) { textMeasurer.measure(s.axisSignal, axisStyle, maxLines = 1) }
+    val channelMarkerLayouts = remember(selectedBand, labelStyle, axisInk) {
+        channelMarkers(selectedBand).associate { (channel, _) ->
+            channel to textMeasurer.measure("$channel", labelStyle.copy(color = axisInk, fontWeight = FontWeight.Normal), maxLines = 1)
+        }
+    }
+    val channelNumberHeight = remember(labelStyle) { textMeasurer.measure("1", labelStyle, maxLines = 1).size.height }
+    val channelTitleLayout = remember(s.axisChannel, axisStyle) { textMeasurer.measure(s.axisChannel, axisStyle, maxLines = 1) }
+    val exploreCursorLayout = if (explore) {
+        remember(cursorChannel, peakStyle, scheme.inverseOnSurface, s) {
+            textMeasurer.measure(s.channelShort(cursorChannel), peakStyle.copy(color = scheme.inverseOnSurface), maxLines = 1)
+        }
+    } else null
+    val peakLabelCache = remember(radios, palette, extraNames, peakStyle, s, common) {
+        mutableMapOf<Pair<String, Int>, androidx.compose.ui.text.TextLayoutResult>()
+    }
+    val hillPath = remember { Path() }
+    val arrowPath = remember { Path() }
+    val labelOrder = remember(radios, focused?.bssid, palette) {
+        radios.sortedWith(
+            compareByDescending<WifiNetwork> { it.bssid == focused?.bssid }
+                .thenByDescending { palette.isYou(it.bssid) }
+                .thenByDescending { it.rssi }
+        )
+    }
+    val baseDrawOrder = remember(radios, focused?.bssid, palette) {
+        radios.sortedWith(
+            compareBy<WifiNetwork> { palette.isFeatured(it.bssid) || it.bssid == focused?.bssid }
+                .thenBy { it.rssi }
+        )
+    }
+    val radioSegments = remember(radios) { radios.associate { it.bssid to occupiedFrequencySegments(it) } }
     val busiest = remember(networks) {
         networks.groupBy { frequencyToChannel(it.frequency) }.maxByOrNull { it.value.size }
     }
@@ -228,8 +278,8 @@ fun ChannelGraph(
                     }
                 } else if (onNetworkSelected != null && orderedRadios.isNotEmpty()) {
                     stateDescription = focused?.let { network ->
-                        s.chartNetworkLabel(network.ssid.ifBlank { sharedCatalog.common.hiddenNetwork }, palette.isYou(network.bssid), extraNames[network.bssid] ?: 0) + ", " +
-                            s.selectedNetworkSummary("${network.rssi} dBm", SignalQuality.of(network.rssi).label, frequencyToChannel(network.frequency))
+                        s.chartNetworkLabel(network.ssid.ifBlank { common.hiddenNetwork }, palette.isYou(network.bssid), extraNames[network.bssid] ?: 0) + ", " +
+                            s.selectedNetworkSummary("${network.rssi} dBm", SignalQuality.of(network.rssi).label(currentStrings), frequencyToChannel(network.frequency))
                     } ?: s.chooseNetwork
                     progressBarRangeInfo = ProgressBarRangeInfo(selectedIndex.coerceAtLeast(0).toFloat(), 0f..orderedRadios.lastIndex.toFloat(), (orderedRadios.size - 2).coerceAtLeast(0))
                     setProgress { if (it.isFinite()) selectRadio(it.roundToInt()) else false }
@@ -316,9 +366,10 @@ fun ChannelGraph(
             }
     ) {
         val plot = plotRect(size.width, size.height, this, selectedBand, insets)
-        drawZones(plot, zones)
-        drawSignalAxis(s.axisSignal, plot, textMeasurer, labelStyle.copy(color = scheme.onSurfaceVariant), scheme.outlineVariant, scheme.outline)
-        drawChannelAxis(s.axisChannel, plot, selectedBand, textMeasurer, labelStyle, scheme.onSurfaceVariant, scheme.outlineVariant)
+        drawZones(plot, zoneStops)
+        arrowPath.reset()
+        drawSignalAxis(signalAxisLayout, plot, arrowPath, scheme.outlineVariant, scheme.outline)
+        drawChannelAxis(channelTitleLayout, channelMarkerLayouts, channelNumberHeight, plot, selectedBand, scheme.outlineVariant)
 
 
 
@@ -328,10 +379,13 @@ fun ChannelGraph(
         fun placeLabel(network: WifiNetwork): Triple<WifiNetwork, Rect, androidx.compose.ui.text.TextLayoutResult>? {
             val isYou = palette.isYou(network.bssid)
             val extra = extraNames[network.bssid] ?: 0
-            val name = s.chartNetworkLabel(network.ssid.ifEmpty { sharedCatalog.common.hiddenNetworkShort }.let { if (it.length > 16) it.take(15) + "…" else it }, isYou, extra)
-            val layout = textMeasurer.measure(name, peakStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                constraints = Constraints(maxWidth = (plot.width - 16.dp.toPx()).toInt().coerceAtLeast(1)))
-            val segment = occupiedFrequencySegments(network).first()
+            val name = s.chartNetworkLabel(network.ssid.ifEmpty { common.hiddenNetworkShort }.let { if (it.length > 16) it.take(15) + "…" else it }, isYou, extra)
+            val maxWidthPx = (plot.width - 16.dp.toPx()).toInt().coerceAtLeast(1)
+            val layout = peakLabelCache.getOrPut(network.bssid to maxWidthPx) {
+                textMeasurer.measure(name, peakStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    constraints = Constraints(maxWidth = maxWidthPx))
+            }
+            val segment = radioSegments[network.bssid]?.first() ?: occupiedFrequencySegments(network).first()
             val x = plot.left + mapFreqToNormX(segment.centerMhz.toFloat(), selectedBand) * plot.width
             val peakY = plot.bottom - plot.height * dbmToFraction(network.rssi.toFloat()) * grow.value
             var rect = chartLabelRect(
@@ -352,14 +406,9 @@ fun ChannelGraph(
 
         // Keep label positions stable when the pointer enters one.
         var unfocusedLabels = 0
-        val labelOrder = radios.sortedWith(
-            compareByDescending<WifiNetwork> { it.bssid == focused?.bssid }
-                .thenByDescending { palette.isYou(it.bssid) }
-                .thenByDescending { it.rssi }
-        )
         labelOrder.forEach { network ->
             val isYou = palette.isYou(network.bssid)
-            if (dimOthers && network.bssid != focused?.bssid && !isYou) return@forEach
+            if (dimOthers && network.bssid != focused.bssid && !isYou) return@forEach
             if (!palette.isFeatured(network.bssid) && network.bssid != focused?.bssid) return@forEach
             if (!dimOthers && !isYou && unfocusedLabels >= UnfocusedLabels) return@forEach
             val label = placeLabel(network) ?: return@forEach
@@ -376,32 +425,29 @@ fun ChannelGraph(
         labelTargets.clear()
         labels.forEach { (network, rect) -> labelTargets += labelBounds(rect) to network.bssid }
 
-        // Weakest first so strong networks sit on top.
         // Background networks first, as thin quiet outlines; featured ones on top, weakest first.
-        radios.sortedWith(
-            compareBy<WifiNetwork> { it.bssid == hovered?.bssid }
-                .thenBy { palette.isFeatured(it.bssid) || it.bssid == focused?.bssid }
-                .thenBy { it.rssi }
-        )
-            .forEach { network ->
-                val isHovered = network.bssid == hovered?.bssid
-                val featured = isHovered || palette.isFeatured(network.bssid) || network.bssid == focused?.bssid
-                val emphasized = isHovered || network.bssid == focused?.bssid || palette.isYou(network.bssid)
-                val alpha = when {
-                    isHovered -> 1f
-                    dimOthers && network.bssid != focused?.bssid -> 0.2f
-                    !featured -> 0.45f
-                    else -> 1f
-                }
-                drawHills(network, palette.color(network.bssid).copy(alpha = alpha), plot, selectedBand, grow.value, emphasized, quiet = !featured)
+        fun drawNetworkHills(network: WifiNetwork, isHovered: Boolean) {
+            val featured = isHovered || palette.isFeatured(network.bssid) || network.bssid == focused?.bssid
+            val emphasized = isHovered || network.bssid == focused?.bssid || palette.isYou(network.bssid)
+            val alpha = when {
+                isHovered -> 1f
+                dimOthers && network.bssid != focused.bssid -> 0.2f
+                !featured -> 0.45f
+                else -> 1f
             }
+            drawHills(network, palette.color(network.bssid).copy(alpha = alpha), plot, selectedBand, grow.value, emphasized, quiet = !featured, path = hillPath, segments = radioSegments[network.bssid])
+        }
+        baseDrawOrder.forEach { network ->
+            if (network.bssid != hovered?.bssid) drawNetworkHills(network, isHovered = false)
+        }
+        hovered?.let { drawNetworkHills(it, isHovered = true) }
 
         if (explore) {
             // The explore cursor: a line through the chosen channel, with its number on top.
             val center = channels.first { it.first == cursorChannel }.second
             val x = plot.left + mapFreqToNormX(center.toFloat(), selectedBand) * plot.width
             drawLine(scheme.onSurface.copy(alpha = 0.7f), Offset(x, plot.top), Offset(x, plot.bottom), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-            val tag = textMeasurer.measure(s.channelShort(cursorChannel), peakStyle.copy(color = scheme.inverseOnSurface))
+            val tag = exploreCursorLayout ?: return@Canvas
             val w = tag.size.width + 16.dp.toPx()
             val h = tag.size.height + 6.dp.toPx()
             // Centred on its line; it may spill past the plot into the margins, just not off screen.
@@ -434,15 +480,21 @@ private fun plotRect(width: Float, height: Float, density: Density, band: Freque
  * A soft wash from "strong" at the top to "weak" at the bottom. Readings drift by several dB
  * between scans, so the levels blend into each other instead of meeting at hard lines.
  */
-internal fun DrawScope.drawZones(plot: Rect, zones: Map<SignalQuality, Color>) {
-    val stops = SignalQuality.entries.map { quality ->
+internal fun zoneStops(zones: Map<SignalQuality, Color>): Array<Pair<Float, Color>> =
+    SignalQuality.entries.map { quality ->
         val upper = SignalQuality.entries.getOrNull(quality.ordinal - 1)?.minRssi ?: ChartTopDbm
         val lower = if (quality == SignalQuality.DeadZone) ChartBottomDbm else quality.minRssi
         val middle = (upper + lower) / 2f
         (1f - dbmToFraction(middle)) to zones.getValue(quality).copy(alpha = 0.12f)
-    }.sortedBy { it.first }
+    }.sortedBy { it.first }.toTypedArray()
+
+internal fun DrawScope.drawZones(plot: Rect, zones: Map<SignalQuality, Color>) {
+    drawZones(plot, zoneStops(zones))
+}
+
+internal fun DrawScope.drawZones(plot: Rect, stops: Array<Pair<Float, Color>>) {
     drawRoundRect(
-        Brush.verticalGradient(colorStops = stops.toTypedArray(), startY = plot.top, endY = plot.bottom),
+        Brush.verticalGradient(colorStops = stops, startY = plot.top, endY = plot.bottom),
         topLeft = plot.topLeft,
         size = plot.size,
         cornerRadius = CornerRadius(12.dp.toPx())
@@ -463,8 +515,11 @@ internal data class ChartInsets(val left: androidx.compose.ui.unit.Dp, val top: 
 @Composable
 internal fun chartInsets(measurer: TextMeasurer, style: TextStyle): ChartInsets {
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val line = with(density) { measurer.measure(strings.analyze.axisSignal, style, maxLines = 1).size.height.toDp() }
-    return ChartInsets(left = 16.dp, top = line / 2 + 14.dp, label = line + ChannelNameGap)
+    val axisSignal = strings.analyze.axisSignal
+    return remember(axisSignal, style, density) {
+        val line = with(density) { measurer.measure(axisSignal, style, maxLines = 1).size.height.toDp() }
+        ChartInsets(left = 16.dp, top = line / 2 + 14.dp, label = line + ChannelNameGap)
+    }
 }
 
 /**
@@ -474,37 +529,37 @@ internal fun chartInsets(measurer: TextMeasurer, style: TextStyle): ChartInsets 
  * chart buttons above it.
  */
 internal fun DrawScope.drawSignalAxis(name: String, plot: Rect, measurer: TextMeasurer, style: TextStyle, line: Color, head: Color) {
+    drawSignalAxis(measurer.measure(name, style, maxLines = 1), plot, Path(), line, head)
+}
+
+internal fun DrawScope.drawSignalAxis(layout: androidx.compose.ui.text.TextLayoutResult, plot: Rect, path: Path, line: Color, head: Color) {
     drawLine(line, Offset(plot.left, plot.bottom), Offset(plot.left, plot.top), strokeWidth = 1.dp.toPx())
     val size = 5.dp.toPx()
-    drawPath(Path().apply {
-        moveTo(plot.left, plot.top - 1.dp.toPx())
-        lineTo(plot.left - size * 0.8f, plot.top + size)
-        lineTo(plot.left + size * 0.8f, plot.top + size)
-        close()
-    }, head)
-    val layout = measurer.measure(name, style, maxLines = 1)
+    path.reset()
+    path.moveTo(plot.left, plot.top - 1.dp.toPx())
+    path.lineTo(plot.left - size * 0.8f, plot.top + size)
+    path.lineTo(plot.left + size * 0.8f, plot.top + size)
+    path.close()
+    drawPath(path, head)
     drawText(layout, topLeft = Offset(plot.left + 8.dp.toPx(), plot.top - layout.size.height / 2f))
 }
 
 private fun DrawScope.drawChannelAxis(
-    title: String,
+    title: androidx.compose.ui.text.TextLayoutResult,
+    markerLayouts: Map<Int, androidx.compose.ui.text.TextLayoutResult>,
+    numberHeight: Int,
     plot: Rect,
     band: FrequencyBand,
-    measurer: TextMeasurer,
-    style: TextStyle,
-    ink: Color,
     grid: Color
 ) {
     drawLine(grid, Offset(plot.left, plot.bottom), Offset(plot.right, plot.bottom), strokeWidth = 1.dp.toPx())
     channelMarkers(band).forEach { (channel, freq) ->
         val x = plot.left + mapFreqToNormX(freq.toFloat(), band) * plot.width
-        val layout = measurer.measure("$channel", style.copy(color = ink, fontWeight = FontWeight.Normal))
+        val layout = markerLayouts.getValue(channel)
         drawText(layout, topLeft = Offset(x - layout.size.width / 2f, plot.bottom + 6.dp.toPx()))
     }
     // The number row's name, centred under it like any axis title.
-    val number = measurer.measure("1", style)
-    val name = measurer.measure(title, style.copy(color = ink), maxLines = 1)
-    drawText(name, topLeft = Offset(plot.center.x - name.size.width / 2f, plot.bottom + 6.dp.toPx() + number.size.height + ChannelNameGap.toPx()))
+    drawText(title, topLeft = Offset(plot.center.x - title.size.width / 2f, plot.bottom + 6.dp.toPx() + numberHeight + ChannelNameGap.toPx()))
 }
 
 /** Every channel the explore cursor can stop on, with its centre frequency. */
@@ -535,23 +590,25 @@ private fun DrawScope.drawHills(
     band: FrequencyBand,
     grow: Float,
     emphasized: Boolean,
-    quiet: Boolean = false
+    quiet: Boolean = false,
+    path: Path,
+    segments: List<com.bernaferrari.wifiweakspot.core.wifi.FrequencySegment>? = null
 ) {
     val peak = plot.height * dbmToFraction(network.rssi.toFloat()) * grow
-    occupiedFrequencySegments(network).forEach { segment ->
+    (segments ?: occupiedFrequencySegments(network)).forEach { segment ->
         val left = plot.left + mapFreqToNormX(segment.lowerMhz.toFloat(), band).coerceIn(0f, 1f) * plot.width
         val right = plot.left + mapFreqToNormX(segment.upperMhz.toFloat(), band).coerceIn(0f, 1f) * plot.width
         if (right - left < 1f) return@forEach
-        val outline = Path().apply {
-            moveTo(left, plot.bottom)
-            val steps = 32
-            for (i in 0..steps) {
-                val t = i / steps.toFloat()
-                val shape = 1f - abs(2 * t - 1).toDouble().pow(3.0).toFloat()
-                lineTo(left + (right - left) * t, plot.bottom - peak * shape)
-            }
-            lineTo(right, plot.bottom)
+        path.reset()
+        path.moveTo(left, plot.bottom)
+        val steps = 32
+        for (i in 0..steps) {
+            val t = i / steps.toFloat()
+            val shape = 1f - abs(2 * t - 1).toDouble().pow(3.0).toFloat()
+            path.lineTo(left + (right - left) * t, plot.bottom - peak * shape)
         }
+        path.lineTo(right, plot.bottom)
+        val outline = path
         val fill = when { emphasized -> 0.6f; quiet -> 0.08f; else -> 0.32f }
         val stroke = when { emphasized -> 3f; quiet -> 1f; else -> 2f }
         // Fades toward the floor, so stacked hills stay readable and the peak carries the color.

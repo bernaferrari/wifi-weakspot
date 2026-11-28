@@ -30,7 +30,7 @@ interface PlatformActions {
     fun deleteOwnedFile(path: String)
     fun openUrl(url: String)
     /** Shares a picture, such as the floor-plan heatmap, through the system share sheet. */
-    fun shareImage(image: ImageBitmap, title: String)
+    suspend fun shareImage(image: ImageBitmap, title: String): Boolean
 }
 
 /** Look-and-feel hooks that only the platform can answer. */

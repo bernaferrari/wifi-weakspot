@@ -19,8 +19,7 @@ class AndroidPermissionGate(
     private val _state = MutableStateFlow(
         PermissionState(
             wifiScan = PermissionStatus.NOT_REQUESTED,
-            location = PermissionStatus.NOT_REQUESTED,
-            nearbyDevices = PermissionStatus.NOT_REQUESTED
+            location = PermissionStatus.NOT_REQUESTED
         )
     )
     override val state: StateFlow<PermissionState> = _state.asStateFlow()
@@ -31,17 +30,10 @@ class AndroidPermissionGate(
         } else {
             check(Manifest.permission.ACCESS_COARSE_LOCATION)
         }
-        
-        val nearby = if (Build.VERSION.SDK_INT >= 33) {
-            check(Manifest.permission.NEARBY_WIFI_DEVICES)
-        } else {
-            PermissionStatus.GRANTED // Not needed below 33
-        }
 
         _state.value = PermissionState(
             wifiScan = wifi,
-            location = wifi, // Tied for now
-            nearbyDevices = nearby
+            location = wifi // Tied for now
         )
     }
 

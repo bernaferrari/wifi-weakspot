@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.animation.core.*
+import com.bernaferrari.wifiweakspot.core.designsystem.animateAccessibleFloat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.Alignment
@@ -57,7 +58,8 @@ fun SurveyCanvas(
     selectedPointId: Long? = null,
     onPositionChanged: (SurveyPosition) -> Unit = {},
     onPointSelected: (Long?) -> Unit = {},
-    onPointRecheck: (Long) -> Unit = {}
+    onPointRecheck: (Long) -> Unit = {},
+    loadImage: (suspend (String) -> ImageBitmap?)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val gridColor = colorScheme.onSurface.copy(alpha = 0.08f)
@@ -82,7 +84,7 @@ fun SurveyCanvas(
 
     // Pinch to zoom (up to 4×) and drag while zoomed. Taps land in the map's own coordinates,
     // so a reading is placed where the finger is at any zoom.
-    var zoom by remember { mutableStateOf(1f) }
+    var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var fittedPixels by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
@@ -107,11 +109,11 @@ fun SurveyCanvas(
             }
     ) {
     // Match the photo's proportions, or fill the viewport when there is no photo.
-    val platform: PlatformActions = koinInject()
+    val platform: PlatformActions? = if (imagePath != null && loadImage == null) koinInject() else null
     var photoResolved by remember(imagePath) { mutableStateOf(imagePath == null) }
     val floorplan by key(imagePath) {
         produceState<ImageBitmap?>(null) {
-            value = imagePath?.let { platform.loadImage(it) }
+            value = imagePath?.let { path -> if (loadImage != null) loadImage(path) else platform?.loadImage(path) }
             photoResolved = true
         }
     }
@@ -176,11 +178,11 @@ fun SurveyCanvas(
         }
         // While a reading is taken, soft rings pulse out from the spot, like sonar.
         val mapDescription = strings.survey.coverageMapDescription(points.size)
-        val ripple = if (livePosition != null && !reduceMotion) {
-            rememberInfiniteTransition(label = "measuring").animateFloat(
+        val rippleState: State<Float>? = if (livePosition != null && !reduceMotion) {
+            rememberInfiniteTransition(label = "measuring").animateAccessibleFloat(
                 0f, 1f, infiniteRepeatable(tween(2_800, easing = LinearEasing)), label = "ripple"
-            ).value
-        } else 0f
+            )
+        } else null
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
@@ -254,6 +256,7 @@ fun SurveyCanvas(
             }
             // Where you last tapped, while it's being measured.
             if (livePosition != null) {
+                val ripple = rippleState?.value ?: 0f
                 val center = Offset(livePosition.x * width, livePosition.y * height)
                 // Two slow, faint rings: a calm "listening", not an alarm.
                 repeat(2) { ring ->

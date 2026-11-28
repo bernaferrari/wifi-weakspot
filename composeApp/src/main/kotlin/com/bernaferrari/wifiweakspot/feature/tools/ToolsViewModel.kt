@@ -1,7 +1,6 @@
 package com.bernaferrari.wifiweakspot.feature.tools
 
 import com.bernaferrari.wifiweakspot.core.util.fixed
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,12 +8,16 @@ import com.bernaferrari.wifiweakspot.core.tools.*
 import com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
 import com.bernaferrari.wifiweakspot.core.lan.lanNetworkKey
 import com.bernaferrari.wifiweakspot.core.lan.sameLanConnection
+import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 private class ToolConnectionChanged : Exception()
@@ -30,6 +33,12 @@ class ToolsViewModel(
     private val _uiState = MutableStateFlow<ToolsUiState>(ToolsUiState.Home)
     val uiState: StateFlow<ToolsUiState> = _uiState.asStateFlow()
 
+    val status: StateFlow<NetworkStatus> = networkStatusRepository.getCurrentNetworkStatus(refreshIntervalMs = 10_000)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetworkStatus.Disconnected)
+    val recentTargets: StateFlow<List<String>> = dao.getToolHistory()
+        .map { results -> results.map { it.target }.distinct().take(4) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     private var activeJob: Job? = null
     private var opened = false
 
@@ -43,7 +52,7 @@ class ToolsViewModel(
         val normalized = target.trim()
         if (normalized.isBlank()) return
         if (normalized.startsWith("-") || normalized.any { it.isWhitespace() } || normalized.contains("://") || normalized.contains("/")) {
-            _uiState.value = ToolsUiState.Error(appStrings.tools.invalidTarget)
+            _uiState.value = ToolsUiState.Error(ToolsError.InvalidTarget)
             return
         }
 
@@ -63,7 +72,7 @@ class ToolsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = ToolsUiState.Error(if (e is ToolConnectionChanged) appStrings.tools.connectionChangedRunAgain else appStrings.tools.diagnosticCouldNotComplete)
+                _uiState.value = ToolsUiState.Error(if (e is ToolConnectionChanged) ToolsError.ConnectionChanged else ToolsError.DiagnosticFailed)
             }
         }
     }
@@ -149,5 +158,9 @@ class ToolsViewModel(
         activeJob?.cancel()
         portScanner.cancel()
         _uiState.value = ToolsUiState.Home
+    }
+
+    override fun onCleared() {
+        portScanner.cancel()
     }
 }

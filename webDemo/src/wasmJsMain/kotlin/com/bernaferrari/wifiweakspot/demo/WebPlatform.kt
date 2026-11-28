@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package com.bernaferrari.wifiweakspot.demo
 
 import androidx.compose.material3.ColorScheme
@@ -20,7 +22,10 @@ class WebPlatformActions : PlatformActions {
     override suspend fun loadImage(path: String): ImageBitmap? = null
     override fun deleteOwnedFile(path: String) = Unit
     override fun openUrl(url: String) = openTab(url)
-    override fun shareImage(image: ImageBitmap, title: String) = logMessage(com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.mapSharingAndroidOnly)
+    override suspend fun shareImage(image: ImageBitmap, title: String): Boolean {
+        logMessage(com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.mapSharingAndroidOnly)
+        return true
+    }
 }
 
 class WebPlatformTheme : PlatformTheme {

@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bernaferrari.wifiweakspot.core.database.entities.LanDeviceEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.RoomReadingEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SpeedTestResultEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyProjectEntity
@@ -49,6 +50,12 @@ class HistoryClearTest {
                 projectId = projectId, x = 0.25f, y = 0.75f, rssi = -67, ssid = "Home",
                 bssid = bssid, floorId = 1, timestamp = 300, label = "Desk"
             ))
+            val roomReading = RoomReadingEntity(
+                id = "kitchen", name = "Kitchen", averageRssi = -60, minRssi = -65,
+                linkSpeedMbps = 300, frequencyMhz = 5180, ssid = "Home", bssid = bssid,
+                samples = 4, timestamp = 400, spotKey = "spot"
+            )
+            dao.upsertRoomReading(roomReading)
 
             dao.clearHistory()
 
@@ -58,6 +65,7 @@ class HistoryClearTest {
             assertTrue(dao.getSpeedTestHistory().first().isEmpty())
             assertEquals(projectId, dao.snapshotSurveyProjects().single().id)
             assertEquals("Desk", dao.snapshotSurveyPoints().single().label)
+            assertEquals(listOf(roomReading), dao.snapshotRoomReadings())
         } finally {
             database.close()
         }

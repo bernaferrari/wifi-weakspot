@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
 import com.bernaferrari.wifiweakspot.core.database.entities.SpeedTestResultEntity
 import com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.rooms.*
 import com.bernaferrari.wifiweakspot.core.router.*
@@ -23,11 +22,14 @@ data class LinkTestResult(
     val savedId: Long? = null
 )
 
+enum class LinkTestError { ConnectFirst, CheckStopped }
+enum class LinkTestMessage { CouldNotSaveSpot, HistoryNotSaved }
+
 sealed interface LinkTestState {
     data object Idle : LinkTestState
     data class Pinging(val progress: Float, val latestMs: Float?) : LinkTestState
     data class Done(val result: LinkTestResult) : LinkTestState
-    data class Failed(val message: String) : LinkTestState
+    data class Failed(val error: LinkTestError) : LinkTestState
 }
 
 /** Local ICMP responsiveness; throughput requires a cooperating receiver and is not claimed. */
@@ -45,7 +47,7 @@ class LinkTestViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _taggedRoom = MutableStateFlow<String?>(null)
     val taggedRoom = _taggedRoom.asStateFlow()
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<LinkTestMessage?>(null)
     val message = _message.asStateFlow()
     val history = combine(dao.getSpeedTestHistory(), status) { tests, current ->
         com.bernaferrari.wifiweakspot.feature.history.routerTests(tests.filter { it.ssid == current.ssid })
@@ -75,7 +77,7 @@ class LinkTestViewModel(
                 }
                 _taggedRoom.value = room
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { _message.value = appStrings.history.couldNotSaveSpot }
+            catch (_: Exception) { _message.value = LinkTestMessage.CouldNotSaveSpot }
             finally { tagging = false }
         }
     }
@@ -87,7 +89,7 @@ class LinkTestViewModel(
         job = viewModelScope.launch {
             val current = status.value
             if (!current.isConnected || current.gateway.isBlank()) {
-                _state.value = LinkTestState.Failed(appStrings.history.connectFirst)
+                _state.value = LinkTestState.Failed(LinkTestError.ConnectFirst)
                 return@launch
             }
             try {
@@ -123,11 +125,11 @@ class LinkTestViewModel(
                         ssid = current.ssid.takeIf { it.isNotBlank() }, lossPercent = latency.lossPercent
                     ))
                 } catch (cancelled: CancellationException) { throw cancelled }
-                catch (_: Exception) { _message.value = appStrings.history.historyNotSaved; null }
+                catch (_: Exception) { _message.value = LinkTestMessage.HistoryNotSaved; null }
                 _state.value = LinkTestState.Done(result.copy(savedId = savedId))
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
-                _state.value = LinkTestState.Failed(appStrings.history.checkStopped)
+                _state.value = LinkTestState.Failed(LinkTestError.CheckStopped)
             }
         }
     }

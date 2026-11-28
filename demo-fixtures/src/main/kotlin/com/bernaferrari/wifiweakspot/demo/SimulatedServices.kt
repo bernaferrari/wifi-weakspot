@@ -130,7 +130,6 @@ class SimulatedNetworkStatus : NetworkStatusRepository {
 /** Developer options already lifted the scan limit, so scans run freely. */
 class SimulatedScanThrottle : ScanThrottleManager {
     override val throttleState: StateFlow<ThrottleState> = MutableStateFlow(ThrottleState.Unlimited)
-    override val isThrottlingDisabled: Flow<Boolean> = flowOf(true)
     override val setupStatus: StateFlow<ScanSetupStatus> =
         MutableStateFlow(ScanSetupStatus(developerOptionsEnabled = true, throttlingEnabled = false))
     override fun recordScan() = Unit
@@ -151,7 +150,7 @@ class SimulatedPermissionGate : PermissionGate {
     override fun openAppSettings() = Unit
 
     private fun stateFor(location: PermissionStatus) =
-        PermissionState(location, location, PermissionStatus.GRANTED)
+        PermissionState(location, location)
 }
 
 class SimulatedRadios : RadioMonitor {
@@ -162,7 +161,7 @@ class NoRootAccess : RootAccess {
     override val state: StateFlow<RootState> = MutableStateFlow(RootState.NotRooted)
     override suspend fun enable() = false
     override fun disable() = Unit
-    override fun requestScan() = false
+    override suspend fun requestScan() = false
 }
 
 /** Router replies and uplink speed follow the simulated signal, as they would at home. */

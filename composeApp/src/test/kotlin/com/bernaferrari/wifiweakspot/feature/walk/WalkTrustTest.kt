@@ -41,7 +41,7 @@ class WalkTrustTest {
             advanceTimeBy(3000)
             runCurrent()
             coVerify(exactly = 0) { rooms.save(any()) }
-            assertTrue(model.message.value!!.contains("stable reading"))
+            assertEquals(WalkMessage.CouldNotSaveStableReading, model.message.value)
             model.saveSpot("Bedroom")
             runCurrent()
             repeat(4) {
@@ -72,7 +72,7 @@ class WalkTrustTest {
             runCurrent()
             coVerify(exactly = 0) { rooms.save(any()) }
             assertNull(model.saving.value)
-            assertTrue(model.message.value!!.contains("stable reading"))
+            assertEquals(WalkMessage.CouldNotSaveStableReading, model.message.value)
         } finally { backgroundScope.cancel(); ownedModel?.viewModelScope?.cancel(); runCurrent(); Dispatchers.resetMain() }
     }
 }

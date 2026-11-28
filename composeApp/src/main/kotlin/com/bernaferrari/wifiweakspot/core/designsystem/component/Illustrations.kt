@@ -41,7 +41,7 @@ fun LanDeviceIllustration(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "lan_illustration")
 
-    val pulse by infiniteTransition.animateAccessibleFloat(
+    val pulse = infiniteTransition.animateAccessibleFloat(
         initialValue = 0f, targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(2000, easing = LinearEasing),
@@ -53,6 +53,9 @@ fun LanDeviceIllustration(
     val secondary = MaterialTheme.colorScheme.secondary
     val tertiary = MaterialTheme.colorScheme.tertiary
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val nodeColors = remember(primary, secondary, tertiary) {
+        listOf(primary, secondary, tertiary, primary.copy(alpha = 0.7f), secondary.copy(alpha = 0.7f))
+    }
 
     Canvas(modifier = modifier.size(size)) {
         val center = Offset(this.size.width / 2, this.size.height / 2)
@@ -90,9 +93,9 @@ fun LanDeviceIllustration(
         }
 
         // Animated data pulse traveling along a line
-        val pulseNodeIndex = (pulse * 5).toInt() % 5
+        val pulseNodeIndex = (pulse.value * 5).toInt() % 5
         val pulsePos = nodePositions[pulseNodeIndex]
-        val pulseProgress = (pulse * 5) % 1f
+        val pulseProgress = (pulse.value * 5) % 1f
         val pulseOffset = Offset(
             center.x + (pulsePos.x - center.x) * pulseProgress,
             center.y + (pulsePos.y - center.y) * pulseProgress
@@ -104,7 +107,6 @@ fun LanDeviceIllustration(
         )
 
         // Draw outer nodes
-        val nodeColors = listOf(primary, secondary, tertiary, primary.copy(alpha = 0.7f), secondary.copy(alpha = 0.7f))
         nodePositions.forEachIndexed { i, pos ->
             // Node background
             drawCircle(
@@ -151,14 +153,14 @@ fun SurveyIllustration(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "survey_illustration")
 
-    val spot1 by infiniteTransition.animateAccessibleFloat(
+    val spot1 = infiniteTransition.animateAccessibleFloat(
         initialValue = 0.4f, targetValue = 0.8f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ), label = "spot1"
     )
-    val spot2 by infiniteTransition.animateAccessibleFloat(
+    val spot2 = infiniteTransition.animateAccessibleFloat(
         initialValue = 0.5f, targetValue = 0.9f,
         animationSpec = infiniteRepeatable(
             animation = tween(1200, easing = FastOutSlowInEasing, delayMillis = 400),
@@ -170,6 +172,7 @@ fun SurveyIllustration(
     val tertiary = MaterialTheme.colorScheme.tertiary
     val error = MaterialTheme.colorScheme.error
     val outline = MaterialTheme.colorScheme.outline
+    val floorPath = remember { Path() }
 
     Canvas(modifier = modifier.size(size)) {
         val padding = 16.dp.toPx()
@@ -179,7 +182,8 @@ fun SurveyIllustration(
         val bottom = this.size.height - padding
 
         // Floor plan outline
-        val floorPath = Path().apply {
+        floorPath.reset()
+        floorPath.apply {
             moveTo(left, top)
             lineTo(right, top)
             lineTo(right, bottom * 0.6f)
@@ -203,14 +207,7 @@ fun SurveyIllustration(
         )
 
         // Signal heatmap spots
-        val spots = listOf(
-            Triple(Offset(left + 30.dp.toPx(), top + 30.dp.toPx()), primary, spot1),
-            Triple(Offset(right - 40.dp.toPx(), top + 40.dp.toPx()), tertiary, spot2),
-            Triple(Offset(left + 40.dp.toPx(), bottom - 30.dp.toPx()), error, 0.5f)
-        )
-
-        spots.forEach { (center, color, alpha) ->
-            // Glow
+        fun spot(center: Offset, color: Color, alpha: Float) {
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(color.copy(alpha = alpha * 0.6f), Color.Transparent),
@@ -220,9 +217,11 @@ fun SurveyIllustration(
                 radius = 30.dp.toPx(),
                 center = center
             )
-            // Core
             drawCircle(color = color, radius = 6.dp.toPx(), center = center)
         }
+        spot(Offset(left + 30.dp.toPx(), top + 30.dp.toPx()), primary, spot1.value)
+        spot(Offset(right - 40.dp.toPx(), top + 40.dp.toPx()), tertiary, spot2.value)
+        spot(Offset(left + 40.dp.toPx(), bottom - 30.dp.toPx()), error, 0.5f)
     }
 }
 
@@ -236,7 +235,7 @@ fun HistoryIllustration(
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "history_illustration")
 
-    val handRotation by infiniteTransition.animateAccessibleFloat(
+    val handRotation = infiniteTransition.animateAccessibleFloat(
         initialValue = 0f, targetValue = 360f,
         animationSpec = infiniteRepeatable(
             animation = tween(8000, easing = LinearEasing),
@@ -281,7 +280,7 @@ fun HistoryIllustration(
         )
 
         // Minute hand (animated)
-        rotate(handRotation, pivot = center) {
+        rotate(handRotation.value, pivot = center) {
             drawLine(
                 color = secondary,
                 start = center,

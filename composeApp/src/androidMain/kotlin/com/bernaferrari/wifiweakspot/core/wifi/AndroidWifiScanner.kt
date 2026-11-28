@@ -12,6 +12,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.SystemClock
 import androidx.core.app.ActivityCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,25 +95,58 @@ class AndroidWifiScanner(
         val currentRequest = requestId
         requestedElapsedMicros = SystemClock.elapsedRealtimeNanos() / 1_000
         _isScanning.value = true
-        val accepted = try {
-            // Root scans come from the system shell, which Android does not throttle.
-            root.requestScan() || platformStartScan()
-        } catch (_: SecurityException) {
-            false
-        } catch (_: IllegalStateException) {
-            false
+
+        fun startTimeout() {
+            timeoutJob?.cancel()
+            timeoutJob = scope.launch {
+                delay(timeoutMs.coerceAtLeast(1))
+                synchronized(scanLock) {
+                    if (requestId == currentRequest && _isScanning.value) finishScan(null)
+                }
+            }
         }
-        if (!accepted) {
-            finishScan(null)
-            return@synchronized null
+
+        if (!root.isEnabled) {
+            val accepted = try {
+                platformStartScan()
+            } catch (_: SecurityException) {
+                false
+            } catch (_: IllegalStateException) {
+                false
+            }
+            if (!accepted) {
+                finishScan(null)
+                return@synchronized null
+            }
+            // Every accepted request consumes the shared platform quota, regardless of its caller.
+            onScanAccepted()
+            startTimeout()
+            return@synchronized currentRequest
         }
-        // Every accepted request consumes the shared platform quota, regardless of its caller.
-        onScanAccepted()
-        timeoutJob?.cancel()
-        timeoutJob = scope.launch {
-            delay(timeoutMs.coerceAtLeast(1))
-            synchronized(scanLock) {
-                if (requestId == currentRequest && _isScanning.value) finishScan(null)
+
+        startTimeout()
+        // Root scans come from the system shell, which Android does not throttle.
+        scope.launch(Dispatchers.IO) {
+            val rootAccepted = try {
+                root.requestScan()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                false
+            }
+            if (rootAccepted) {
+                onScanAccepted()
+            } else synchronized(scanLock) {
+                if (requestId == currentRequest && _isScanning.value) {
+                    val accepted = try {
+                        platformStartScan()
+                    } catch (_: SecurityException) {
+                        false
+                    } catch (_: IllegalStateException) {
+                        false
+                    }
+                    if (accepted) onScanAccepted() else finishScan(null)
+                }
             }
         }
         currentRequest

@@ -5,11 +5,15 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class AndroidPlatformActions(private val context: Context) : PlatformActions {
@@ -17,7 +21,7 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
         val intent = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply { if (data != null) setData(data) }
         // Some phones hide a settings page; fall back to the main Settings screen.
         runCatching { context.startActivity(intent) }
-            .onFailure { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            .onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     override fun openWifiSettings() = open(Settings.ACTION_WIFI_SETTINGS)
@@ -31,21 +35,41 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
         context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    override fun shareImage(image: ImageBitmap, title: String) {
-        val folder = File(context.cacheDir, "shared").apply { check(isDirectory || mkdirs()) }
-        val file = File.createTempFile("map-", ".png", folder)
-        try {
-            file.outputStream().use { output ->
-                check(image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output))
+    override suspend fun shareImage(image: ImageBitmap, title: String): Boolean {
+        val file = withContext(Dispatchers.IO) {
+            var output: File? = null
+            try {
+                val folder = File(context.cacheDir, "shared").apply { check(isDirectory || mkdirs()) }
+                runCatching {
+                    val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+                    folder.listFiles { file -> file.name.startsWith("map-") && file.name.endsWith(".png") && file.lastModified() < cutoff }
+                        ?.forEach { it.delete() }
+                }
+                output = File.createTempFile("map-", ".png", folder)
+                output.outputStream().use { stream ->
+                    check(image.asAndroidBitmap().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, stream))
+                }
+                output
+            } catch (cancelled: CancellationException) {
+                output?.delete()
+                throw cancelled
+            } catch (_: Exception) {
+                output?.delete()
+                null
             }
-        } catch (failure: Exception) {
+        } ?: return false
+        return try {
+            val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
             file.delete()
-            throw failure
+            false
         }
-        val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     override fun showMessage(text: String) {
@@ -66,11 +90,13 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
         android.graphics.BitmapFactory.decodeFile(path, options)?.asImageBitmap()
     }.getOrNull() }
 
-    override fun openUrl(url: String) = open(Intent.ACTION_VIEW, Uri.parse(url))
+    override fun openUrl(url: String) = open(Intent.ACTION_VIEW, url.toUri())
 
     override fun deleteOwnedFile(path: String) {
-        val owned = File(context.filesDir, "survey_floorplans").canonicalFile
-        val file = File(path).canonicalFile
-        if (file.parentFile == owned) file.delete()
+        runCatching {
+            val owned = File(context.filesDir, "survey_floorplans").canonicalFile
+            val file = File(path).canonicalFile
+            if (file.parentFile == owned) file.delete()
+        }
     }
 }

@@ -1,18 +1,18 @@
 package com.bernaferrari.wifiweakspot.core.wifi
 
 import android.content.Context
+import androidx.core.content.edit
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,7 +42,7 @@ class AndroidScanThrottleManager(
         private const val KEY_SCAN_TIMESTAMPS = "scan_timestamps"
     }
 
-    private val scope = CoroutineScope(Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var countdownJob: Job? = null
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -54,10 +54,6 @@ class AndroidScanThrottleManager(
 
     private val _throttleState = MutableStateFlow<ThrottleState>(ThrottleState.Unknown)
     override val throttleState: StateFlow<ThrottleState> = _throttleState.asStateFlow()
-
-    override val isThrottlingDisabled: Flow<Boolean> = flow {
-        emit(checkThrottlingDisabled())
-    }
 
     private val _setupStatus = MutableStateFlow(readSetupStatus())
     override val setupStatus: StateFlow<ScanSetupStatus> = _setupStatus.asStateFlow()
@@ -132,9 +128,6 @@ class AndroidScanThrottleManager(
         }
     }
 
-    /** Android 8.1 and older do not throttle foreground scans. */
-    private fun checkThrottlingDisabled(): Boolean = readSetupStatus().isUnlimited
-
     private fun readSetupStatus(): ScanSetupStatus {
         val sdk = Build.VERSION.SDK_INT
         val developerOptions = runCatching {
@@ -171,9 +164,7 @@ class AndroidScanThrottleManager(
      */
     private fun persistTimestamps() {
         val timestampString = scanTimestamps.joinToString(",")
-        prefs.edit()
-            .putString(KEY_SCAN_TIMESTAMPS, timestampString)
-            .apply()
+        prefs.edit { putString(KEY_SCAN_TIMESTAMPS, timestampString) }
     }
 
     /**

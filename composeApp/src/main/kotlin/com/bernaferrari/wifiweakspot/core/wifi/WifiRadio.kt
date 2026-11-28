@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.core.wifi
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import kotlin.math.log10
 import kotlin.math.pow
@@ -63,11 +64,11 @@ fun frequencyToChannel(frequency: Int): Int = when {
     else -> 0
 }
 
-fun bandLabel(frequencyMhz: Int): String = when {
+fun bandLabel(frequencyMhz: Int, strings: Strings = appStrings): String = when {
     frequencyMhz >= 5925 -> "6 GHz"
     frequencyMhz >= 5000 -> "5 GHz"
     frequencyMhz > 0 -> "2.4 GHz"
-    else -> appStrings.common.unknown
+    else -> strings.common.unknown
 }
 
 /**

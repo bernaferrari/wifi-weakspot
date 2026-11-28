@@ -47,7 +47,7 @@ fun main() {
     val captureFontScale = window.location.search.removePrefix("?").split('&')
         .firstOrNull { it.startsWith("captureFontScale=") }?.substringAfter('=')
         ?.toFloatOrNull()?.takeIf { it.isFinite() && it in 0.85f..2f }
-    ComposeViewport(document.body!!) {
+    ComposeViewport(requireNotNull(document.body)) {
         val gate = koinInject<SimulatedPermissionGate>()
         val launchers = remember(gate) {
             PermissionLaunchers(scan = { onResult -> gate.grant(); onResult(true) })

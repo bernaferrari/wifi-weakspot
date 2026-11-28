@@ -1,6 +1,5 @@
 package com.bernaferrari.wifiweakspot.feature.walk
 
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
@@ -16,17 +15,27 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
 /** Rooms: the live signal where you stand, and named readings you can save and recheck. */
+sealed interface WalkMessage {
+    data object NoSignalToSave : WalkMessage
+    data object AllowScansToLink : WalkMessage
+    data object ConnectToSpotNetwork : WalkMessage
+    data class SavedRoom(val name: String) : WalkMessage
+    data object CouldNotSaveStableReading : WalkMessage
+    data object CouldNotSaveChanges : WalkMessage
+    data object CouldNotDeleteItem : WalkMessage
+}
+
 class WalkViewModel(
     networkStatusRepository: NetworkStatusRepository,
     private val repository: RoomCheckRepository,
     private val clock: () -> Long = ::nowMillis
 ) : ViewModel() {
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<WalkMessage?>(null)
     val message = _message.asStateFlow()
     /** How [message] should feel: saved readings buzz success, failures buzz error. */
     private val _messageTone = MutableStateFlow(WalkMessageTone.Neutral)
     val messageTone = _messageTone.asStateFlow()
-    private fun post(text: String, tone: WalkMessageTone = WalkMessageTone.Neutral) {
+    private fun post(text: WalkMessage, tone: WalkMessageTone = WalkMessageTone.Neutral) {
         _messageTone.value = tone
         _message.value = text
     }
@@ -54,15 +63,15 @@ class WalkViewModel(
         val initial = live.value
         val key = roomNetworkKey(initial.ssid, initial.bssid)
         if (!initial.hasSignalMeasurement) {
-            post(appStrings.survey.noSignalToSave)
+            post(WalkMessage.NoSignalToSave)
             return
         }
         if (key == null) {
-            post(appStrings.survey.allowScansToLink)
+            post(WalkMessage.AllowScansToLink)
             return
         }
         if (_selectedNetwork.value != null && _selectedNetwork.value != key) {
-            post(appStrings.survey.connectToSpotNetwork)
+            post(WalkMessage.ConnectToSpotNetwork)
             return
         }
         val requestedAt = clock()
@@ -73,31 +82,35 @@ class WalkViewModel(
                     collectFreshLinkSamples(live, initial.bssid, requestedAt, SPOT_SAMPLES,
                         LIVE_REFRESH_MS, initial.ssid, clock)
                 }) { "Not enough fresh platform readings" }
-                val reading = summarizeRoom(randomId(), trimmed, snapshots.map { it.rssi }, snapshots.map { it.linkSpeed },
-                    initial.frequency, initial.ssid, initial.bssid, snapshots.last().sampledAtMillis)!!
+                val reading = checkNotNull(summarizeRoom(randomId(), trimmed, snapshots.map { it.rssi }, snapshots.map { it.linkSpeed },
+                    initial.frequency, initial.ssid, initial.bssid, snapshots.last().sampledAtMillis)) { "Not enough valid signal readings" }
                 repository.save(reading)
-                post(tone = WalkMessageTone.Success, text = appStrings.survey.savedRoom(trimmed))
+                post(tone = WalkMessageTone.Success, text = WalkMessage.SavedRoom(trimmed))
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { post(appStrings.survey.couldNotSaveStableReading, WalkMessageTone.Error) }
+            catch (_: Exception) { post(WalkMessage.CouldNotSaveStableReading, WalkMessageTone.Error) }
             finally { _saving.value = null }
         }
     }
     fun restoreSpot(history: List<RoomReading>) { viewModelScope.launch {
         try { repository.saveAll(history) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { post(appStrings.common.couldNotSaveChanges, WalkMessageTone.Error) }
+        catch (_: Exception) { post(WalkMessage.CouldNotSaveChanges, WalkMessageTone.Error) }
     } }
     fun deleteSpot(spot: RoomReading) { viewModelScope.launch {
         try { repository.deleteSpot(spot.spotKey) }
         catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { post(appStrings.common.couldNotDeleteItem, WalkMessageTone.Error) }
+        catch (_: Exception) { post(WalkMessage.CouldNotDeleteItem, WalkMessageTone.Error) }
     } }
-    fun restore(reading: RoomReading) { viewModelScope.launch { repository.save(reading) } }
+    fun restore(reading: RoomReading) { viewModelScope.launch {
+        try { repository.save(reading) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { post(WalkMessage.CouldNotSaveChanges, WalkMessageTone.Error) }
+    } }
     fun delete(reading: RoomReading) {
         viewModelScope.launch {
             try { repository.delete(reading.id) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { post(appStrings.common.couldNotDeleteItem, WalkMessageTone.Error) }
+            catch (_: Exception) { post(WalkMessage.CouldNotDeleteItem, WalkMessageTone.Error) }
         }
     }
     fun dismissMessage() { _message.value = null }

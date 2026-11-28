@@ -59,7 +59,7 @@ internal fun ChannelContext(
     }
     val connectedHere = connected.isConnected && band.contains(connected.frequency)
     var explaining by remember(band) { mutableStateOf<ChannelAdviceSnapshot?>(null) }
-    val hint = channelHint(scores, connected.channel.takeIf { connectedHere })
+    val hint = channelHint(scores, connected.channel.takeIf { connectedHere }, strings)
     val scheme = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
     val reduceMotion = com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion.current

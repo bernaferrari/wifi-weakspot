@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
 import com.bernaferrari.wifiweakspot.core.database.entities.LanDeviceEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.RoomReadingEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SpeedTestResultEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyProjectEntity
@@ -46,6 +47,7 @@ class InMemoryDao : WifiWeakspotDao {
     private val lan = MutableStateFlow(seed.devices)
     private val tools = MutableStateFlow(seed.tools)
     private val speed = MutableStateFlow(seed.speedTests)
+    private val roomReadings = MutableStateFlow<List<RoomReadingEntity>>(emptyList())
     private val projects = MutableStateFlow(listOf(seed.floorPlan))
     private val points = MutableStateFlow(seed.floorPlanPoints)
     private var nextId = 10_000L
@@ -96,6 +98,27 @@ class InMemoryDao : WifiWeakspotDao {
     override suspend fun deleteLanDevices() { lan.value = emptyList() }
     override suspend fun deleteToolResults() { tools.value = emptyList() }
     override suspend fun deleteSpeedTests() { speed.value = emptyList() }
+
+
+    override fun getAllRoomReadings(): Flow<List<RoomReadingEntity>> =
+        roomReadings.map { rows -> rows.sortedBy { it.timestamp } }
+    override suspend fun snapshotRoomReadings(): List<RoomReadingEntity> = roomReadings.value.sortedBy { it.timestamp }
+    override suspend fun upsertRoomReading(reading: RoomReadingEntity) = upsertRoomReadings(listOf(reading))
+    override suspend fun upsertRoomReadings(readings: List<RoomReadingEntity>) =
+        roomReadings.update { current ->
+            val replacements = readings.associateBy { it.id }.toMutableMap()
+            current.map { replacements.remove(it.id) ?: it } + replacements.values
+        }
+    override suspend fun insertMissingRoomReadings(readings: List<RoomReadingEntity>) =
+        roomReadings.update { current ->
+            val existing = current.mapTo(mutableSetOf()) { it.id }
+            current + readings.filter { existing.add(it.id) }
+        }
+    override suspend fun deleteRoomReadingsBySpot(spotKey: String) =
+        roomReadings.update { rows -> rows.filterNot { it.spotKey == spotKey } }
+    override suspend fun deleteRoomReading(id: String) =
+        roomReadings.update { rows -> rows.filterNot { it.id == id } }
+    override suspend fun clearRoomReadings() { roomReadings.value = emptyList() }
 
     override suspend fun insertSurveyProject(project: SurveyProjectEntity): Long {
         val id = nextId++

@@ -2,21 +2,26 @@ package com.bernaferrari.wifiweakspot.core.tools
 
 import com.bernaferrari.wifiweakspot.core.model.tools.PingResult
 import com.bernaferrari.wifiweakspot.core.model.tools.PingSummary
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.Dispatchers
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.toList
-import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 class AndroidPingClient : PingClient {
     override fun ping(host: String, count: Int, timeoutMs: Long): Flow<PingResult> = flow {
         val timeoutSec = (timeoutMs / 1000).coerceAtLeast(1)
-        val command = listOf("ping", "-c", "1", "-W", "$timeoutSec", host)
+        val binary = if (host.contains(':')) "ping6" else "ping"
+        val command = listOf(binary, "-c", "1", "-W", "$timeoutSec", host)
 
         require(count in 1..100 && timeoutMs > 0)
         require(host.isNotBlank() && !host.startsWith("-"))
@@ -24,36 +29,34 @@ class AndroidPingClient : PingClient {
             currentCoroutineContext().ensureActive()
             var process: Process? = null
             try {
-                process = ProcessBuilder(command)
+                val running = ProcessBuilder(command)
                     .redirectErrorStream(true)
                     .start()
-                val finished = process.waitFor(timeoutMs + 1_000L, TimeUnit.MILLISECONDS)
-                currentCoroutineContext().ensureActive()
-                if (!finished) {
-                    process.destroy()
-                    emit(failure(host, sequence, "Request timeout"))
-                    continue
-                }
-                val output = process.inputStream.bufferedReader().use { it.readText() }
-                val exitCode = process.exitValue()
-                if (exitCode == 0) {
-                    val rtt = Regex("time=([\\d.]+)").find(output)?.groupValues?.get(1)?.toFloatOrNull()
-                        ?: 0f
-                    val ttl = Regex("ttl=(\\d+)").find(output)?.groupValues?.get(1)?.toIntOrNull() ?: 0
-                    val ip = Regex("from ([\\d.]+)").find(output)?.groupValues?.get(1)
-                    emit(
-                        PingResult(
-                            host = host,
-                            ip = ip,
-                            sequence = sequence,
-                            ttl = ttl,
-                            rttMs = rtt,
-                            isSuccess = true,
-                            error = null
-                        )
-                    )
-                } else {
-                    emit(failure(host, sequence, "Request timeout"))
+                process = running
+                coroutineScope {
+                    // Destroy ping immediately on cancellation, even when waitFor is blocked.
+                    val cancellationGuard = launch(start = CoroutineStart.UNDISPATCHED) {
+                        try { awaitCancellation() } finally { running.destroy() }
+                    }
+                    try {
+                        val finished = running.waitFor(timeoutMs + 1_000L, TimeUnit.MILLISECONDS)
+                        currentCoroutineContext().ensureActive()
+                        if (!finished) {
+                            running.destroy()
+                            emit(failure(host, sequence, "Request timeout"))
+                            return@coroutineScope
+                        }
+                        val output = running.inputStream.bufferedReader().use { it.readText() }
+                        val exitCode = running.exitValue()
+                        if (exitCode == 0) {
+                            emit(parsePingReply(output, host, sequence))
+                        } else {
+                            emit(failure(host, sequence, "Request timeout"))
+                        }
+                    } finally {
+                        cancellationGuard.cancel()
+                        running.destroy()
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -64,6 +67,21 @@ class AndroidPingClient : PingClient {
             }
         }
     }.flowOn(Dispatchers.IO)
+
+    internal fun parsePingReply(output: String, host: String, sequence: Int): PingResult {
+        val rtt = TimeRegex.find(output)?.groupValues?.get(1)?.toFloatOrNull() ?: 0f
+        val ttl = TtlRegex.find(output)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val ip = IpRegex.find(output)?.let { match -> match.groupValues[1].ifEmpty { match.groupValues[2] } }
+        return PingResult(
+            host = host,
+            ip = ip,
+            sequence = sequence,
+            ttl = ttl,
+            rttMs = rtt,
+            isSuccess = true,
+            error = null
+        )
+    }
 
     override suspend fun pingSummary(host: String, count: Int, timeoutMs: Long): PingSummary {
         val results = ping(host, count, timeoutMs).toList()
@@ -98,4 +116,10 @@ class AndroidPingClient : PingClient {
         isSuccess = false,
         error = error
     )
+
+    private companion object {
+        val TimeRegex = Regex("time=([\\d.]+)")
+        val TtlRegex = Regex("(?:ttl|hlim)=(\\d+)", RegexOption.IGNORE_CASE)
+        val IpRegex = Regex("from (?:[^\\s(]+ \\(([0-9a-fA-F:.]+)\\)|([0-9a-fA-F:.]+?)(?::(?:\\s|$)|\\s|$))")
+    }
 }

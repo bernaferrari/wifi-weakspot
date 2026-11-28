@@ -1,13 +1,16 @@
 package com.bernaferrari.wifiweakspot.core.wifi
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 enum class SignalDisplay {
     Percentage, Bars, Dbm;
 
     /** "%" and "dBm" are symbols; only "Bars" is translated. */
-    val label: String get() = when (this) {
+    val label: String get() = label(appStrings)
+
+    fun label(strings: Strings): String = when (this) {
         Percentage -> "%"
-        Bars -> appStrings.domain.signalDisplayBars
+        Bars -> strings.domain.signalDisplayBars
         Dbm -> "dBm"
     }
 

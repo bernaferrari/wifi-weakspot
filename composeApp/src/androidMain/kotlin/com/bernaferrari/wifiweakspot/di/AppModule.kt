@@ -55,7 +55,7 @@ val appModule = module {
     factory { AndroidDnsClient() } bind DnsClient::class
     factory { AndroidPortScanner() } bind PortScanner::class
     factory { AndroidLanScanner(androidContext()) } bind LanScanner::class
-    factory { AndroidRouterProbe(androidContext()) } bind RouterProbe::class
+    factory { AndroidRouterProbe() } bind RouterProbe::class
 
     // Platform Services
     single { AndroidPermissionGate(androidContext()) } bind PermissionGate::class
@@ -74,8 +74,9 @@ fun initKoin(application: Application) {
         modules(sharedModule, appModule)
     }.koin
     kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-        // Resume the durable Room -> DataStore handoff after an interrupted restore.
+        // Move pre-v8 room readings once, then replay pre-v8 interrupted restores.
         try {
+            koin.get<com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository>().migrateLegacyIfNeeded()
             (koin.get<com.bernaferrari.wifiweakspot.core.backup.BackupService>() as
                 com.bernaferrari.wifiweakspot.core.backup.AndroidBackupService).recoverPendingImports()
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }

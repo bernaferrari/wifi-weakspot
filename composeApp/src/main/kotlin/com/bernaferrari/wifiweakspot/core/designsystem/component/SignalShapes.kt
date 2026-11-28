@@ -123,17 +123,19 @@ fun SignalMorphBlob(
         progress.animateTo(1f, morphSpec)
     }
     val blobShape = remember(from, to, progress) { MorphShape(Morph(from, to)) { progress.value } }
-    val rotation by rememberInfiniteTransition(label = "blobSpin").animateAccessibleFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "blobRotation"
-    )
+    val rotationState = if (spinning) {
+        rememberInfiniteTransition(label = "blobSpin").animateAccessibleFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing), RepeatMode.Restart),
+            label = "blobRotation"
+        )
+    } else null
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Box(
             Modifier
                 .size(size)
-                .graphicsLayer { rotationZ = if (spinning) rotation else 0f }
+                .graphicsLayer { rotationZ = rotationState?.value ?: 0f }
                 .clip(blobShape)
                 .background(color)
         )

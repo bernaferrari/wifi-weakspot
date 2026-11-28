@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.core.lan
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.model.lan.LanDevice
 
@@ -7,7 +8,9 @@ import com.bernaferrari.wifiweakspot.core.model.lan.LanDevice
 enum class DeviceKind {
     Router, ThisPhone, Phone, Computer, Tv, Speaker, Printer, Console, Camera, SmartHome, Unknown;
 
-    val label: String get() = with(appStrings.domain) {
+    val label: String get() = label(appStrings)
+
+    fun label(strings: Strings): String = with(strings.domain) {
         when (this@DeviceKind) {
             Router -> deviceKindRouter
             ThisPhone -> deviceKindThisDevice
@@ -105,7 +108,7 @@ private fun kindFromServices(services: List<String>): DeviceKind? {
     }
 }
 
-fun LanDevice.identify(gateway: String?, phoneIp: String?): DeviceIdentity {
+fun LanDevice.identify(gateway: String?, phoneIp: String?, strings: Strings = appStrings): DeviceIdentity {
     val said = announcedName?.lowercase().orEmpty()
     val host = hostname?.lowercase().orEmpty()
     val maker = vendor?.lowercase().orEmpty()
@@ -123,14 +126,14 @@ fun LanDevice.identify(gateway: String?, phoneIp: String?): DeviceIdentity {
     val makerName = vendor?.let(::shortVendor)
     val name = customName?.takeIf { it.isNotBlank() }
         ?: when (kind) {
-            DeviceKind.Router -> appStrings.common.yourRouter
-            DeviceKind.ThisPhone -> appStrings.domain.deviceKindThisDevice
+            DeviceKind.Router -> strings.common.yourRouter
+            DeviceKind.ThisPhone -> strings.domain.deviceKindThisDevice
             else -> null
         }
         ?: announcedName?.takeIf { it.isNotBlank() }
         ?: hostname?.let(::friendlyHostname)
-        ?: makerName?.let { appStrings.domain.makerDevice(it, kind) }
-        ?: if (kind == DeviceKind.Unknown) appStrings.domain.unnamedDevice else kind.label
+        ?: makerName?.let { strings.domain.makerDevice(it, kind) }
+        ?: if (kind == DeviceKind.Unknown) strings.domain.unnamedDevice else kind.label(strings)
     val detail = listOfNotNull(
         // This phone's own name ("Galaxy S25") is the most useful detail it has.
         announcedName?.takeIf { kind == DeviceKind.ThisPhone && customName == null },

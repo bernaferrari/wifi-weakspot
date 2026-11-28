@@ -6,35 +6,31 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.room.Room
+import androidx.room.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bernaferrari.wifiweakspot.core.database.WifiWeakspotDatabase
+import com.bernaferrari.wifiweakspot.core.database.entities.BackupImportEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyProjectEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.toEntity
 import com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository
 import com.bernaferrari.wifiweakspot.core.rooms.RoomReading
 import java.io.File
 import java.io.IOException
 import java.util.UUID
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
+import kotlinx.serialization.encodeToString
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Exercises the real driver, ContentResolver, image decoder and Room/DataStore handoff on Android. */
+/** Exercises the real driver, ContentResolver, image decoder and atomic Room backup writes on Android. */
 @RunWith(AndroidJUnit4::class)
 class AndroidBackupServiceTest {
     private lateinit var root: File
@@ -54,7 +50,7 @@ class AndroidBackupServiceTest {
 
     @Test(timeout = 60_000) fun exportRestoreRoundTripPreservesExistingDataLabelsBasementImagesAndRooms() = runBlocking {
         val source = database()
-        val sourceRooms = RoomCheckRepository(MemoryPreferences())
+        val sourceRooms = RoomCheckRepository(source.dao())
         val image = createFloorplan()
         val original = project("Imported map", image.absolutePath)
         val projectId = source.dao().insertSurveyProject(original)
@@ -70,7 +66,7 @@ class AndroidBackupServiceTest {
         val destination = database(destinationContext)
         val existingProject = destination.dao().insertSurveyProject(project("Keep this map"))
         destination.dao().insertSurveyPoint(point(existingProject, "Keep this point"))
-        val destinationRooms = RoomCheckRepository(MemoryPreferences())
+        val destinationRooms = RoomCheckRepository(destination.dao())
         val localReading = room("shared-id", "Local version")
         destinationRooms.save(localReading)
         destinationRooms.save(room("local-only", "Kitchen"))
@@ -86,7 +82,7 @@ class AndroidBackupServiceTest {
         assertEquals(original.heightMeters, restored.heightMeters, 0f)
         assertEquals(original.targetBssid, restored.targetBssid)
         val restoredImage = File(requireNotNull(restored.imagePath))
-        assertEquals(File(destinationContext.filesDir, "survey_floorplans").canonicalFile, restoredImage.parentFile.canonicalFile)
+        assertEquals(File(destinationContext.filesDir, "survey_floorplans").canonicalFile, requireNotNull(restoredImage.parentFile).canonicalFile)
         assertArrayEquals(image.readBytes(), restoredImage.readBytes())
         val bitmap = requireNotNull(BitmapFactory.decodeFile(restoredImage.absolutePath))
         assertNotNull(bitmap)
@@ -116,7 +112,7 @@ class AndroidBackupServiceTest {
 
     @Test(timeout = 60_000) fun malformedArchiveCannotMutateExistingDatabaseOrRoomData() = runBlocking {
         val db = database()
-        val rooms = RoomCheckRepository(MemoryPreferences())
+        val rooms = RoomCheckRepository(db.dao())
         val id = db.dao().insertSurveyProject(project("Keep"))
         db.dao().insertSurveyPoint(point(id, "Keep point"))
         rooms.save(room("keep-room", "Keep room"))
@@ -132,29 +128,48 @@ class AndroidBackupServiceTest {
         assertTrue(context.cacheDir.listFiles().orEmpty().none { it.name.startsWith("restore-") })
     }
 
-    @Test(timeout = 60_000) fun committedRestoreRecoversAfterDataStoreFailureWithoutDuplicatingMaps() = runBlocking {
+    @Test(timeout = 60_000) fun failedRestoreMarkerRollsBackMapsAndRoomReadings() = runBlocking {
         val source = database()
-        val sourceRooms = RoomCheckRepository(MemoryPreferences())
-        source.dao().insertSurveyProject(project("Recover me"))
-        sourceRooms.save(room("recover-room", "Bedroom"))
-        val archive = File(root, "recover.zip")
+        val sourceRooms = RoomCheckRepository(source.dao())
+        val projectId = source.dao().insertSurveyProject(project("Rollback map"))
+        source.dao().insertSurveyPoint(point(projectId, "Rollback point"))
+        sourceRooms.save(room("rollback-room", "Kitchen"))
+        val archive = File(root, "rollback.zip")
         AndroidBackupService(context, source, sourceRooms).writeArchiveTo(archive)
-        val destination = database()
-        val preferences = MemoryPreferences().apply { failNextWrite = true }
-        val destinationRooms = RoomCheckRepository(preferences)
-        val service = AndroidBackupService(context, destination, destinationRooms)
-        expectFailure { service.restoreFrom(Uri.fromFile(archive).toString()) }
-        assertEquals(1, destination.dao().snapshotSurveyProjects().size)
-        assertEquals(1, destination.dao().getPendingBackupImports().size)
-        assertTrue(destinationRooms.readings.first().isEmpty())
 
-        val restarted = AndroidBackupService(context, destination, destinationRooms)
-        restarted.recoverPendingImports()
-        restarted.recoverPendingImports()
+        val destination = database()
+        val destinationRooms = RoomCheckRepository(destination.dao())
+        destination.useWriterConnection { connection ->
+            connection.usePrepared(
+                "CREATE TRIGGER fail_backup_import BEFORE INSERT ON backup_imports BEGIN SELECT RAISE(ABORT, 'Simulated restore failure'); END"
+            ) { it.step() }
+        }
+
+        expectFailure {
+            AndroidBackupService(context, destination, destinationRooms).restoreFrom(Uri.fromFile(archive).toString())
+        }
+
+        assertTrue(destination.dao().snapshotSurveyProjects().isEmpty())
+        assertTrue(destination.dao().snapshotSurveyPoints().isEmpty())
+        assertTrue(destination.dao().snapshotRoomReadings().isEmpty())
         assertTrue(destination.dao().getPendingBackupImports().isEmpty())
-        assertEquals("recover-room", destinationRooms.readings.first().single().id)
-        assertEquals(RestoreResult.AlreadyRestored, restarted.restoreFrom(Uri.fromFile(archive).toString()))
-        assertEquals(1, destination.dao().snapshotSurveyProjects().size)
+    }
+
+    @Test(timeout = 60_000) fun legacyPendingImportReplaysIntoRoomOnlyOnce() = runBlocking {
+        val destination = database()
+        val destinationRooms = RoomCheckRepository(destination.dao())
+        val imported = room("legacy-room", "Bedroom")
+        destination.dao().insertBackupImport(
+            BackupImportEntity("legacy-archive", backupJson.encodeToString(listOf(imported)), completed = false)
+        )
+        val service = AndroidBackupService(context, destination, destinationRooms)
+
+        service.recoverPendingImports()
+        service.recoverPendingImports()
+
+        assertTrue(destination.dao().getPendingBackupImports().isEmpty())
+        assertEquals(listOf(imported), destinationRooms.readings.first())
+        assertNotNull(destination.dao().getBackupImport("legacy-archive"))
     }
 
     private suspend fun AndroidBackupService.writeArchiveTo(archive: File) {
@@ -199,17 +214,6 @@ class AndroidBackupServiceTest {
             override fun getApplicationContext(): Context = this
             override fun getFilesDir(): File = files
             override fun getCacheDir(): File = cache
-        }
-    }
-
-    private class MemoryPreferences : DataStore<Preferences> {
-        private val state = MutableStateFlow<Preferences>(emptyPreferences())
-        private val mutex = Mutex()
-        var failNextWrite = false
-        override val data: Flow<Preferences> = state
-        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = mutex.withLock {
-            if (failNextWrite) { failNextWrite = false; throw IOException("Simulated storage failure") }
-            transform(state.value).also { state.value = it }
         }
     }
 }

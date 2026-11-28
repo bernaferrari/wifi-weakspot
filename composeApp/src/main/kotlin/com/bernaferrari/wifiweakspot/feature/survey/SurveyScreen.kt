@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bernaferrari.wifiweakspot.core.database.entities.SurveyProjectEntity
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.designsystem.component.polygon
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,6 +86,9 @@ fun SurveyScreen(
     var actionsExpanded by remember { mutableStateOf(false) }
     var deletingProject by remember { mutableStateOf<SurveyProjectEntity?>(null) }
     var replacingTarget by remember { mutableStateOf<WifiNetwork?>(null) }
+    var isSharing by remember { mutableStateOf(false) }
+    val currentStrings = strings
+    val defaultMapName = currentStrings.survey::defaultMapName
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, viewModel) {
@@ -98,7 +102,23 @@ fun SurveyScreen(
         }
     }
     LaunchedEffect(message) {
-        message?.let { snackbar.showSnackbar(it); viewModel.dismissMessage() }
+        message?.let {
+            snackbar.showSnackbar(when (it) {
+                SurveyMessage.NoFreshScan -> currentStrings.survey.noFreshScan
+                SurveyMessage.NetworkNotSeenHere -> currentStrings.survey.networkNotSeenHere
+                SurveyMessage.ProjectChangedWhileScanning -> currentStrings.survey.projectChangedWhileScanning
+                SurveyMessage.CouldNotSaveReading -> currentStrings.survey.couldNotSaveReading
+                SurveyMessage.StillSavingMap -> currentStrings.survey.stillSavingMap
+                SurveyMessage.CouldNotSaveChanges -> currentStrings.common.couldNotSaveChanges
+                SurveyMessage.CouldNotDeleteItem -> currentStrings.common.couldNotDeleteItem
+                SurveyMessage.CouldNotScan -> currentStrings.survey.couldNotScan
+                SurveyMessage.ChooseAccessPointFirst -> currentStrings.survey.chooseAccessPointFirst
+                SurveyMessage.SaveMeasurementBeforeExport -> currentStrings.survey.saveMeasurementBeforeExport
+                SurveyMessage.CouldNotExportProject -> currentStrings.survey.couldNotExportProject
+                is SurveyMessage.Text -> it.text
+            })
+            viewModel.dismissMessage()
+        }
     }
 
     fun importFloorplan(destinationProjectId: Long?) {
@@ -176,10 +196,30 @@ fun SurveyScreen(
                 actions = {
                     // The finished map is worth sending: one tap shares it as a picture.
                     val shareMapLabel = strings.common.share
-                    if (points.isNotEmpty()) IconButton(onClick = {
-                        haptics.click()
-                        scope.launch { platform.shareImage(mapLayer.toImageBitmap(), shareMapLabel) }
-                    }) { Icon(Icons.Default.Share, shareMapLabel) }
+                    val shareFailedMessage = strings.survey.couldNotExportProject
+                    if (points.isNotEmpty()) IconButton(
+                        onClick = {
+                            if (isSharing) return@IconButton
+                            haptics.click()
+                            scope.launch {
+                                isSharing = true
+                                try {
+                                    val bitmap = try {
+                                        mapLayer.toImageBitmap()
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        null
+                                    }
+                                    val shared = bitmap?.let { platform.shareImage(it, shareMapLabel) } ?: false
+                                    if (!shared) snackbar.showSnackbar(shareFailedMessage)
+                                } finally {
+                                    isSharing = false
+                                }
+                            }
+                        },
+                        enabled = !isSharing
+                    ) { Icon(Icons.Default.Share, shareMapLabel) }
                     if (project != null) Box {
                         IconButton(onClick = { actionsExpanded = true }, enabled = !isUpdatingProject) { Icon(Icons.Default.MoreVert, strings.survey.mapOptions) }
                         DropdownMenu(expanded = actionsExpanded, onDismissRequest = { actionsExpanded = false }) {
@@ -193,7 +233,7 @@ fun SurveyScreen(
                                 }
                                 HorizontalDivider()
                             }
-                            DropdownMenuItem(text = { Text(strings.survey.createMap) }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { actionsExpanded = false; viewModel.createMap() })
+                            DropdownMenuItem(text = { Text(strings.survey.createMap) }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { actionsExpanded = false; viewModel.createMap(defaultMapName) })
                             DropdownMenuItem(text = { Text(strings.common.rename) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { actionsExpanded = false; showRename = true })
                             DropdownMenuItem(text = { Text(strings.survey.chooseWifi) }, leadingIcon = { Icon(Icons.Default.Router, null) }, onClick = { actionsExpanded = false; showNetworks = true; viewModel.refreshNetworks() })
                             HorizontalDivider()
@@ -220,7 +260,7 @@ fun SurveyScreen(
     ) { padding ->
         if (projects.isEmpty() || project == null) {
             Box(Modifier.padding(padding).fillMaxSize()) {
-                if (projects.isEmpty()) AnimatedEmptyState { viewModel.createMap() }
+                if (projects.isEmpty()) AnimatedEmptyState { viewModel.createMap(defaultMapName) }
             }
             return@Scaffold
         }
@@ -359,8 +399,8 @@ fun SurveyScreen(
                         com.bernaferrari.wifiweakspot.core.designsystem.component.ShapeIcon(Icons.Default.Wifi, quality.polygon(), colors.container, colors.onContainer, size = 40.dp)
                         Column(Modifier.weight(1f)) {
                             Text(point.label ?: strings.survey.pointName(point.id), style = MaterialTheme.typography.titleMedium)
-                            Text("${quality.label} · ${display.reading(point.rssi)}", style = MaterialTheme.typography.bodyLarge)
-                            Text(com.bernaferrari.wifiweakspot.core.util.relativeTime(point.timestamp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${quality.label(strings)} · ${display.reading(point.rssi)}", style = MaterialTheme.typography.bodyLarge)
+                            Text(com.bernaferrari.wifiweakspot.core.util.relativeTime(point.timestamp, strings = strings), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { viewModel.deletePoint(point) }, enabled = !isUpdatingProject) { Icon(Icons.Default.DeleteOutline, strings.survey.remove) }
                     }

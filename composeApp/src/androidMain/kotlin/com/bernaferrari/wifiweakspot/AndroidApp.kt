@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -46,7 +47,7 @@ fun AndroidApp() {
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun AndroidWebPage(url: String, modifier: Modifier) {
-    if (!isSpeedTestPage(Uri.parse(url))) return
+    if (!isSpeedTestPage(url.toUri())) return
     AndroidView(
         factory = { context ->
             WebView(context).apply {

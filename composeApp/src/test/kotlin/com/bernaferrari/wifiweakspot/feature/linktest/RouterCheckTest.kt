@@ -81,7 +81,7 @@ class RouterCheckTest {
             runCurrent()
             advanceTimeBy(1000)
             runCurrent()
-            assertTrue(model.state.value is LinkTestState.Failed)
+            assertEquals(LinkTestState.Failed(LinkTestError.CheckStopped), model.state.value)
             coVerify(exactly = 0) { dao.insertSpeedTest(any()) }
         } finally { backgroundScope.cancel(); ownedModel?.viewModelScope?.cancel(); runCurrent(); Dispatchers.resetMain() }
     }

@@ -2,7 +2,7 @@
 
 package com.bernaferrari.wifiweakspot.feature.walk
 
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -163,6 +163,7 @@ fun WalkScreen(
     var pinning by rememberSaveable { mutableStateOf(false) }
     val platform: com.bernaferrari.wifiweakspot.core.platform.PlatformActions = org.koin.compose.koinInject()
     val quality = if (live.hasSignalMeasurement) SignalQuality.of(live.rssi) else null
+    val currentStrings = strings
 
     LaunchedEffect(message) {
         message?.let {
@@ -171,7 +172,15 @@ fun WalkScreen(
                 WalkMessageTone.Error -> haptics.error()
                 WalkMessageTone.Neutral -> Unit
             }
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(when (it) {
+                WalkMessage.NoSignalToSave -> currentStrings.survey.noSignalToSave
+                WalkMessage.AllowScansToLink -> currentStrings.survey.allowScansToLink
+                WalkMessage.ConnectToSpotNetwork -> currentStrings.survey.connectToSpotNetwork
+                is WalkMessage.SavedRoom -> currentStrings.survey.savedRoom(it.name)
+                WalkMessage.CouldNotSaveStableReading -> currentStrings.survey.couldNotSaveStableReading
+                WalkMessage.CouldNotSaveChanges -> currentStrings.common.couldNotSaveChanges
+                WalkMessage.CouldNotDeleteItem -> currentStrings.common.couldNotDeleteItem
+            })
             viewModel.dismissMessage()
         }
     }
@@ -243,12 +252,12 @@ fun WalkScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            quality?.headline ?: if (live.isConnected) strings.common.signalUnavailable else strings.survey.connectToYourWifi,
+                            quality?.headline(strings) ?: if (live.isConnected) strings.common.signalUnavailable else strings.survey.connectToYourWifi,
                             style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center
                         )
                         Text(
                             when {
-                                saving != null -> strings.survey.checkingRoom(saving!!)
+                                saving != null -> strings.survey.checkingRoom(saving.orEmpty())
                                 quality != null -> live.ssid.ifBlank { strings.survey.connectedWifi }
                                 live.isConnected -> strings.survey.connectedNoReading
                                 else -> strings.survey.connectToCheck
@@ -330,11 +339,11 @@ fun WalkScreen(
 /** A shape that grows and morphs with signal; the shape alone is the gauge. */
 @Composable
 private fun FinderStage(rssi: Int?, height: androidx.compose.ui.unit.Dp) {
-    val survey = strings.survey
+    val currentStrings = strings
+    val survey = currentStrings.survey
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
     val quality = rssi?.let(SignalQuality::of)
     val fraction = rssi?.let(SignalQuality::fraction) ?: 0f
-    val colors = signalColors(quality ?: SignalQuality.DeadZone)
     val blobSize by animateDpAsState(
         lerp(120f, height.value - 48f, fraction).dp,
         MaterialTheme.motionScheme.defaultSpatialSpec(),
@@ -342,7 +351,7 @@ private fun FinderStage(rssi: Int?, height: androidx.compose.ui.unit.Dp) {
     )
     Box(
         Modifier.fillMaxWidth().height(height).clearAndSetSemantics {
-            contentDescription = quality?.let { listOf(display.reading(rssi!!), it.headline).joinToString(" · ") } ?: survey.noWifiSignal
+            contentDescription = quality?.let { listOf(display.reading(rssi), it.headline(currentStrings)).joinToString(" · ") } ?: survey.noWifiSignal
         },
         contentAlignment = Alignment.Center
     ) {
@@ -390,19 +399,20 @@ private fun RoomControls(enabled: Boolean, saving: Boolean, onMap: () -> Unit, o
 }
 
 /** How a room changed since its last check, in a few words; nothing on a first reading. */
-private fun shortChange(current: RoomReading, previous: RoomReading?): String? {
+private fun shortChange(current: RoomReading, strings: Strings, previous: RoomReading?): String? {
     if (previous == null) return null
     val delta = current.averageRssi - previous.averageRssi
     return when {
-        delta >= 4 -> appStrings.survey.dbStronger(delta)
-        delta <= -4 -> appStrings.survey.dbWeaker(-delta)
-        else -> appStrings.survey.sameAsLastTime
+        delta >= 4 -> strings.survey.dbStronger(delta)
+        delta <= -4 -> strings.survey.dbWeaker(-delta)
+        else -> strings.survey.sameAsLastTime
     }
 }
 
 @Composable
 private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, onDelete: (RoomReading) -> Unit) {
-    val survey = strings.survey
+    val currentStrings = strings
+    val survey = currentStrings.survey
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
     Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
         Text(
@@ -431,7 +441,7 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
                     ) {
                         SegmentedListItem(
                             modifier = Modifier.semantics {
-                                contentDescription = survey.roomDescription(spot.name, spot.quality.label, display.reading(spot.averageRssi))
+                                contentDescription = survey.roomDescription(spot.name, spot.quality.label(currentStrings), display.reading(spot.averageRssi))
                             },
                             onClick = { onOpen(spot) },
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = spots.rankedRooms.size),
@@ -444,9 +454,9 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
                             supportingContent = {
                                 Text(
                                     listOfNotNull(
-                                        spot.quality.label,
-                                        shortChange(spot, spots.history.filter { it.spotKey == spot.spotKey && it.id != spot.id }.maxByOrNull { it.timestamp }),
-                                        relativeTime(spot.timestamp)
+                                        spot.quality.label(strings),
+                                        shortChange(spot, strings, spots.history.filter { it.spotKey == spot.spotKey && it.id != spot.id }.maxByOrNull { it.timestamp }),
+                                        relativeTime(spot.timestamp, strings = strings)
                                     ).joinToString(" · "),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

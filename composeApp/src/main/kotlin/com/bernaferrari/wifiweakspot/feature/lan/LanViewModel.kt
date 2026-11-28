@@ -13,7 +13,6 @@ import com.bernaferrari.wifiweakspot.core.lan.sameLanConnection
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.model.lan.LanDevice
 import com.bernaferrari.wifiweakspot.core.util.nowMillis
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,8 +29,10 @@ sealed interface LanUiState {
     data object Scanning : LanUiState
     data object Cancelled : LanUiState
     data class Success(val devices: List<LanDevice>) : LanUiState
-    data class Error(val message: String) : LanUiState
+    data class Error(val error: LanError) : LanUiState
 }
+
+enum class LanError { VpnUnavailable, ConnectFirst, ConnectionChanged, ScanFailed }
 
 private class LanConnectionChanged : Exception()
 
@@ -70,9 +71,13 @@ class LanViewModel(
                 displayedConnection = current
                 if (_uiState.value == LanUiState.Idle) {
                     val key = lanNetworkKey(current)
-                    val saved = if (key == null) emptyList() else runCatching {
+                    val saved = if (key == null) emptyList() else try {
                         dao.getAllLanDevices().first().filter { it.networkKey == key }
-                    }.getOrDefault(emptyList())
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
                     val latest = saved.maxOfOrNull { it.lastSeen }
                     _known.value = if (latest == null) emptyList() else saved
                         .filter { latest - it.lastSeen <= 2 * 60_000L }.map { it.toDevice() }
@@ -136,13 +141,12 @@ class LanViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LanUnavailable) {
-                val message = when (e.reason) {
-                    LanUnavailableReason.Vpn -> appStrings.domain.lanVpnUnavailable
-                    LanUnavailableReason.NoLocalConnection -> appStrings.domain.lanConnectFirst
-                }
-                _uiState.value = LanUiState.Error(message)
+                _uiState.value = LanUiState.Error(when (e.reason) {
+                    LanUnavailableReason.Vpn -> LanError.VpnUnavailable
+                    LanUnavailableReason.NoLocalConnection -> LanError.ConnectFirst
+                })
             } catch (e: Exception) {
-                _uiState.value = LanUiState.Error(if (e is LanConnectionChanged) appStrings.tools.connectionChangedLookAgain else appStrings.tools.scanFailed)
+                _uiState.value = LanUiState.Error(if (e is LanConnectionChanged) LanError.ConnectionChanged else LanError.ScanFailed)
             }
         }
     }
@@ -154,6 +158,11 @@ class LanViewModel(
             _uiState.value = LanUiState.Cancelled
         }
     }
+
+    override fun onCleared() {
+        lanScanner.cancel()
+    }
+
 }
 
 internal fun LanDeviceEntity.toDevice(openPorts: List<Int> = emptyList()) =

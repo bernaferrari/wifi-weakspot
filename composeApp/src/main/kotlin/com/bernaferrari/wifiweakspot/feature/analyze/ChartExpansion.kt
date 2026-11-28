@@ -44,13 +44,13 @@ internal fun ChartExpansionLayout(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun AnimatedVisibilityScope.chartSharedBounds(key: Any, expanded: Boolean): Modifier {
-    val host = LocalChartExpansionHost.current ?: return Modifier
-    if (LocalReduceMotion.current) return Modifier
+internal fun Modifier.chartSharedBounds(animatedVisibilityScope: AnimatedVisibilityScope, key: Any, expanded: Boolean): Modifier {
+    val host = LocalChartExpansionHost.current ?: return this
+    if (LocalReduceMotion.current) return this
     return with(host.sharedScope) {
-        Modifier.sharedBounds(
+        this@chartSharedBounds.sharedBounds(
             rememberSharedContentState(key),
-            animatedVisibilityScope = this@chartSharedBounds,
+            animatedVisibilityScope = animatedVisibilityScope,
             enter = fadeIn(tween(160)),
             exit = fadeOut(tween(120)),
             boundsTransform = BoundsTransform { _, _ -> tween(280) },

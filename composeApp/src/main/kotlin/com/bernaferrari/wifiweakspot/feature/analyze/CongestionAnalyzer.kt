@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.feature.analyze
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.occupiedFrequencySegments
@@ -13,8 +14,9 @@ enum class TrafficRating(val colorHex: Long) {
     SEVERE(0xFFB00020);
 
     /** Display name in the current language. */
-    val label: String
-        get() = with(appStrings.analyze) {
+    val label: String get() = label(appStrings)
+
+    fun label(strings: Strings): String = with(strings.analyze) {
             when (this@TrafficRating) {
                 LOW -> lowOverlap
                 MEDIUM -> moderateOverlap

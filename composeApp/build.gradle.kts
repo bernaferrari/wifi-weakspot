@@ -32,7 +32,10 @@ android {
     // src/main/kotlin is platform-free and shared with the web demo;
     // Android-only implementations live in src/androidMain/kotlin.
     sourceSets.getByName("main") {
-        kotlin.srcDir("src/androidMain/kotlin")
+        kotlin.directories.add("src/androidMain/kotlin")
+    }
+    sourceSets.getByName("androidTest") {
+        assets.directories.add("$projectDir/schemas")
     }
 
 }
@@ -42,12 +45,13 @@ room {
 }
 
 dependencies {
-    implementation(compose.runtime)
-    implementation(compose.foundation)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.compose.runtime)
+    implementation(libs.compose.foundation)
     implementation(libs.compose.material3)
-    implementation(compose.ui)
-    implementation(compose.components.resources)
-    implementation(compose.components.uiToolingPreview)
+    implementation(libs.compose.ui)
+    implementation(libs.compose.components.resources)
+    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.material.icons.extended)
 
     implementation(libs.navigation3.runtime)
@@ -55,14 +59,6 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.lifecycle.runtime.compose)
 
-    implementation(libs.okhttp)
-    implementation(libs.ktor.client.core)
-    implementation(libs.ktor.client.okhttp)
-    implementation(libs.ktor.client.content.negotiation)
-    implementation(libs.ktor.serialization.kotlinx.json)
-
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.ktor)
     implementation(libs.koin.core)
     implementation(libs.koin.compose.viewmodel)
     implementation(libs.koin.android)
@@ -71,19 +67,23 @@ dependencies {
     implementation(libs.androidx.sqlite.bundled)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.datastore.preferences.core)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
     implementation(libs.materialKolor.material3)
 
     ksp(libs.androidx.room.compiler)
     
-    debugImplementation(compose.uiTooling)
+    debugImplementation(libs.compose.ui.tooling)
     
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.mockk)
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.room.testing)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

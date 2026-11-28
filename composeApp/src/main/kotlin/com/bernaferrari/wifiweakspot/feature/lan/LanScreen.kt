@@ -80,8 +80,9 @@ fun LanScreen(
     val devices = (uiState as? LanUiState.Success)?.devices ?: known
     val gateway = status.gateway.takeIf { it.isNotBlank() }
     val phoneIp = status.ipAddress.takeIf { it.isNotBlank() }
-    val shown = remember(devices, gateway, phoneIp) {
-        devices.map { ShownDevice(it, it.identify(gateway, phoneIp)) }
+    val currentStrings = strings
+    val shown = remember(devices, gateway, phoneIp, currentStrings) {
+        devices.map { ShownDevice(it, it.identify(gateway, phoneIp, currentStrings)) }
             .sortedWith(compareBy<ShownDevice> { it.identity.kind.ordinal }.thenBy { it.identity.kind == DeviceKind.Unknown }.thenBy { it.identity.name.lowercase() })
     }
     val home = shown.filter { it.identity.kind == DeviceKind.Router || it.identity.kind == DeviceKind.ThisPhone }
@@ -151,7 +152,12 @@ fun LanScreen(
                 val error = uiState as? LanUiState.Error
                 when {
                     error != null -> item(key = "error") {
-                        ProblemCard(strings.tools.couldntLookForDevices, error.message, onRetry = viewModel::startScan)
+                        ProblemCard(strings.tools.couldntLookForDevices, when (error.error) {
+                            LanError.VpnUnavailable -> strings.domain.lanVpnUnavailable
+                            LanError.ConnectFirst -> strings.domain.lanConnectFirst
+                            LanError.ConnectionChanged -> strings.tools.connectionChangedLookAgain
+                            LanError.ScanFailed -> strings.tools.scanFailed
+                        }, onRetry = viewModel::startScan)
                     }
                     shown.isEmpty() && !isScanning -> item(key = "empty") {
                         EmptyStateWithIllustration(

@@ -1,6 +1,5 @@
 package com.bernaferrari.wifiweakspot.core.permissions
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class PermissionStatus {
@@ -12,10 +11,9 @@ enum class PermissionStatus {
 
 data class PermissionState(
     val wifiScan: PermissionStatus,
-    val location: PermissionStatus,
-    val nearbyDevices: PermissionStatus
+    val location: PermissionStatus
 ) {
-    /** Scan results are location sensitive; Nearby Devices is for connection APIs. */
+    /** Scan results are location sensitive. */
     val canScanWifi: Boolean
         get() = wifiScan == PermissionStatus.GRANTED || location == PermissionStatus.GRANTED
 }

@@ -65,9 +65,9 @@ import org.koin.compose.koinInject
 fun LanDeviceDetailScreen(
     ip: String,
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
     onPing: (String) -> Unit = {},
     onPortScan: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
     viewModel: LanDeviceDetailViewModel = org.koin.compose.viewmodel.koinViewModel()
 ) {
     val device by viewModel.device.collectAsStateWithLifecycle()
@@ -88,7 +88,7 @@ fun LanDeviceDetailScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
     val current = device
-    val identity = current?.identify(status.gateway.takeIf { it.isNotBlank() }, status.ipAddress.takeIf { it.isNotBlank() })
+    val identity = current?.identify(status.gateway.takeIf { it.isNotBlank() }, status.ipAddress.takeIf { it.isNotBlank() }, strings)
     val scanned = current != null && current.lastSeen > 0L
 
     Scaffold(
@@ -96,7 +96,7 @@ fun LanDeviceDetailScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(identity?.name ?: ip) },
-                subtitle = { Text(identity?.kind?.takeIf { it != com.bernaferrari.wifiweakspot.core.lan.DeviceKind.Unknown }?.label ?: ip) },
+                subtitle = { Text(identity?.kind?.takeIf { it != com.bernaferrari.wifiweakspot.core.lan.DeviceKind.Unknown }?.label(strings) ?: ip) },
                 scrollBehavior = scrollBehavior,
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, strings.common.back) } },
                 actions = {
@@ -121,9 +121,9 @@ fun LanDeviceDetailScreen(
         val detailsTitle = strings.tools.detailsTitle
         val openPortsTitle = strings.common.openPorts
         val notCheckedYet = strings.tools.portsNotCheckedYet
-        val noneOpen = scanTime?.let { strings.tools.portsNoneOpenWhenChecked(momentLabel(it)) }
-        val checkedAt = scanTime?.let { strings.tools.portsCheckedAt(momentLabel(it)) }
-        val portNames = ports.map { serviceLabel(it.second) }
+        val noneOpen = scanTime?.let { strings.tools.portsNoneOpenWhenChecked(momentLabel(it, strings)) }
+        val checkedAt = scanTime?.let { strings.tools.portsCheckedAt(momentLabel(it, strings)) }
+        val portNames = ports.map { serviceLabel(it.second, strings.common.unknown) }
         LazyColumn(
             Modifier.padding(padding.exceptBottom()).fillMaxSize(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 32.dp)
@@ -145,7 +145,7 @@ fun LanDeviceDetailScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
                         if (scanned) {
-                            Text(momentLabel(current.lastSeen), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(momentLabel(current.lastSeen, strings), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -177,8 +177,15 @@ fun LanDeviceDetailScreen(
                     }
                 }
             }
-            error?.let { message ->
-                item(key = "error") { Text(message, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
+            error?.let { error ->
+                item(key = "error") {
+                    Text(when (error) {
+                        LanDeviceDetailError.ConnectionChanged -> strings.tools.connectionChangedOpenAgain
+                        LanDeviceDetailError.CouldNotLoad -> strings.tools.couldntLoadDetails
+                        LanDeviceDetailError.ScanBeforeNaming -> strings.tools.scanBeforeNaming
+                        LanDeviceDetailError.CouldNotSave -> strings.common.couldNotSaveChanges
+                    }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
+                }
             }
 
             item(key = "facts-title") { SectionTitle(detailsTitle) }
@@ -192,12 +199,12 @@ fun LanDeviceDetailScreen(
                     Note(notCheckedYet)
                 }
             } else if (ports.isEmpty()) {
-                item(key = "ports-closed") { Note(noneOpen!!) }
+                item(key = "ports-closed") { Note(noneOpen.orEmpty()) }
             } else {
                 itemsIndexed(ports, key = { _, port -> "port-${port.first}" }) { index, (port, service) ->
                     FactRow(portNames[index], "TCP $port", segmentedShape(index, ports.size, outer = 20.dp, inner = 4.dp), Modifier.padding(top = if (index == 0) 0.dp else 2.dp))
                 }
-                item(key = "ports-when") { Note(checkedAt!!) }
+                item(key = "ports-when") { Note(checkedAt.orEmpty()) }
             }
         }
     }

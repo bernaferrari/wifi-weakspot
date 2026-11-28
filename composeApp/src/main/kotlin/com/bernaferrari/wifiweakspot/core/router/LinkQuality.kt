@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.core.router
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import kotlin.math.abs
 
@@ -26,7 +27,9 @@ fun summarizeLatency(rtts: List<Float>, sent: Int): RouterLatency? {
 enum class LinkVerdict {
     Great, Good, Slow, Unreliable;
 
-    val headline: String get() = with(appStrings.domain) {
+    val headline: String get() = headline(appStrings)
+
+    fun headline(strings: Strings): String = with(strings.domain) {
         when (this@LinkVerdict) {
             Great -> verdictGreatHeadline
             Good -> verdictGoodHeadline
@@ -35,7 +38,9 @@ enum class LinkVerdict {
         }
     }
 
-    val explanation: String get() = with(appStrings.domain) {
+    val explanation: String get() = explanation(appStrings)
+
+    fun explanation(strings: Strings): String = with(strings.domain) {
         when (this@LinkVerdict) {
             Great -> verdictGreatExplanation
             Good -> verdictGoodExplanation

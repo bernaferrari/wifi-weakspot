@@ -65,7 +65,6 @@ fun WifiDetailScreen(
     val colors = signalColors(quality)
     val security = securityLabel(network.capabilities.ifBlank { network.security })
     val common = strings.common
-    val sharedCatalog = strings
     val s = strings.analyze
     Column(
         modifier
@@ -87,9 +86,9 @@ fun WifiDetailScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(quality.headline, style = MaterialTheme.typography.titleMedium, color = colors.accent)
+                Text(quality.headline(strings), style = MaterialTheme.typography.titleMedium, color = colors.accent)
                 Text(
-                    s.seenReading(network.rssi, relativeTime(network.timestamp)),
+                    s.seenReading(network.rssi, relativeTime(network.timestamp, strings = strings)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -98,16 +97,16 @@ fun WifiDetailScreen(
 
         Card(shape = WifiWeakspotShapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                Fact(s.factChannel, "${frequencyToChannel(network.frequency)} · ${bandLabel(network.frequency)}")
+                Fact(s.factChannel, "${frequencyToChannel(network.frequency)} · ${bandLabel(network.frequency, strings)}")
                 Fact(s.factWidth, when {
                     network.channelWidth <= 0 -> s.notAvailable
                     network.is80Plus80 -> "80 + 80 MHz"
                     else -> "${network.channelWidth} MHz"
                 })
-                Fact(s.factSecurity, when (security) { "" -> sharedCatalog.common.unknown; "Open" -> s.noPassword; else -> security })
-                getVendorName(network.bssid)?.let { Fact(sharedCatalog.common.maker, it) }
+                Fact(s.factSecurity, when (security) { "" -> common.unknown; "Open" -> s.noPassword; else -> security })
+                getVendorName(network.bssid)?.let { Fact(common.maker, it) }
                 Fact(s.factDistance, formatDistance(estimateDistanceMeters(network.rssi, network.frequency)))
-                Fact(sharedCatalog.common.address, network.bssid.uppercase())
+                Fact(common.address, network.bssid.uppercase())
             }
         }
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
 import com.bernaferrari.wifiweakspot.core.designsystem.component.segmentedShape
 import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import com.bernaferrari.wifiweakspot.core.platform.PlatformActions
@@ -72,18 +73,22 @@ internal data class PingSummary(val replies: List<Float?>, val local: Boolean) {
     }
     /** Reply variation can come from any part of the path, or the host itself. */
     val steady: Boolean = answered.size < 2 || (answered.max() - answered.min()) <= maxOf(5f, (average ?: 0f) * 0.8f)
-    val headline: String get() = when (quality) {
-        SignalQuality.DeadZone -> appStrings.tools.pingDidntAnswer
-        SignalQuality.Excellent, SignalQuality.Good -> if (steady) appStrings.tools.pingResponsive else appStrings.tools.pingResponsiveButUneven
-        SignalQuality.Fair -> appStrings.tools.pingSlowToAnswer
-        SignalQuality.Weak -> if (lost > 0) appStrings.tools.pingDroppingReplies else appStrings.tools.pingSlowToAnswer
+    val headline: String get() = headline(appStrings)
+
+    fun headline(strings: Strings): String = when (quality) {
+        SignalQuality.DeadZone -> strings.tools.pingDidntAnswer
+        SignalQuality.Excellent, SignalQuality.Good -> if (steady) strings.tools.pingResponsive else strings.tools.pingResponsiveButUneven
+        SignalQuality.Fair -> strings.tools.pingSlowToAnswer
+        SignalQuality.Weak -> if (lost > 0) strings.tools.pingDroppingReplies else strings.tools.pingSlowToAnswer
     }
-    val explanation: String get() = when {
-        average == null -> appStrings.tools.pingNoAnswerLocal
-        lost > 0 -> appStrings.tools.pingRepliesLost(lost, replies.size)
-        !steady -> appStrings.tools.pingUneven
-        local -> appStrings.tools.pingLocalExplanation
-        else -> appStrings.tools.pingInternetExplanation
+    val explanation: String get() = explanation(appStrings)
+
+    fun explanation(strings: Strings): String = when {
+        average == null -> strings.tools.pingNoAnswerLocal
+        lost > 0 -> strings.tools.pingRepliesLost(lost, replies.size)
+        !steady -> strings.tools.pingUneven
+        local -> strings.tools.pingLocalExplanation
+        else -> strings.tools.pingInternetExplanation
     }
 
     companion object {
@@ -95,25 +100,25 @@ internal data class PingSummary(val replies: List<Float?>, val local: Boolean) {
 }
 
 /** What common ports usually mean, in words people know. */
-internal fun portMeaning(port: Int, service: String): String = when (port) {
-    80, 8080, 8000 -> appStrings.tools.portWebPage
-    443, 8443 -> appStrings.tools.portSecureWebPage
-    22 -> appStrings.tools.portRemoteLoginSsh
-    23 -> appStrings.tools.portOldRemoteLoginTelnet
-    21 -> appStrings.tools.portFileTransferFtp
-    53 -> appStrings.tools.portAddressLookupsDns
-    139, 445 -> appStrings.tools.portFileSharing
-    548 -> appStrings.tools.portMacFileSharing
-    631 -> appStrings.tools.portPrinting
-    9100 -> appStrings.tools.portPrinting
-    3389 -> appStrings.tools.portRemoteDesktop
-    5900 -> appStrings.tools.portScreenSharing
+internal fun portMeaning(port: Int, service: String, strings: Strings = appStrings): String = when (port) {
+    80, 8080, 8000 -> strings.tools.portWebPage
+    443, 8443 -> strings.tools.portSecureWebPage
+    22 -> strings.tools.portRemoteLoginSsh
+    23 -> strings.tools.portOldRemoteLoginTelnet
+    21 -> strings.tools.portFileTransferFtp
+    53 -> strings.tools.portAddressLookupsDns
+    139, 445 -> strings.tools.portFileSharing
+    548 -> strings.tools.portMacFileSharing
+    631 -> strings.tools.portPrinting
+    9100 -> strings.tools.portPrinting
+    3389 -> strings.tools.portRemoteDesktop
+    5900 -> strings.tools.portScreenSharing
     7000 -> "AirPlay"
     8008, 8009 -> "Chromecast"
-    1900 -> appStrings.tools.portDeviceDiscoveryUpnp
-    5000, 5001 -> appStrings.tools.portStorageOrAdminPage
-    3306, 5432 -> appStrings.tools.portDatabase
-    else -> serviceLabel(service).ifBlank { appStrings.tools.portService }
+    1900 -> strings.tools.portDeviceDiscoveryUpnp
+    5000, 5001 -> strings.tools.portStorageOrAdminPage
+    3306, 5432 -> strings.tools.portDatabase
+    else -> serviceLabel(service, strings.common.unknown).ifBlank { strings.tools.portService }
 }
 
 /** The scanner's service name, with its stored "unknown" marker shown in the user's language. */
@@ -193,8 +198,8 @@ fun PingResultContent(target: String, lines: List<String>, onRetry: () -> Unit, 
                 unit = if (summary.average != null) "ms" else "",
                 label = strings.tools.pingRepliedLabel(target, summary.answered.size, summary.replies.size),
                 quality = summary.quality,
-                headline = summary.headline,
-                explanation = summary.explanation
+                headline = summary.headline(strings),
+                explanation = summary.explanation(strings)
             )
         }
         if (summary.replies.size > 1) {
@@ -302,7 +307,7 @@ fun PortsResultContent(host: String, ports: List<Pair<Int, String>>, onRetry: ()
         }
         if (ports.isNotEmpty()) {
             item { SectionTitle(strings.common.openPorts) }
-            rows(ports) { (port, service), shape, mod -> ResultRow(portMeaning(port, service), serviceLabel(service).takeIf { it.isNotBlank() && portMeaning(port, service) != it }, "TCP $port", shape, mod) }
+            rows(ports) { (port, service), shape, mod -> ResultRow(portMeaning(port, service, strings), serviceLabel(service, strings.common.unknown).takeIf { it.isNotBlank() && portMeaning(port, service, strings) != it }, "TCP $port", shape, mod) }
         }
     }
 }

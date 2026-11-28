@@ -23,7 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.designsystem.component.ShapeIcon
-import com.bernaferrari.wifiweakspot.core.rooms.RoomSuggestions
+import com.bernaferrari.wifiweakspot.core.rooms.roomSuggestions
 
 /** "Where are you?": every place as a tile, rooms you've saved highlighted, or type your own. */
 @Composable
@@ -31,7 +31,8 @@ fun RoomPickerSheet(existing: List<String>, onSave: (String) -> Unit, onDismiss:
     var name by rememberSaveable { mutableStateOf("") }
     val scheme = MaterialTheme.colorScheme
     val saved = existing.map { it.lowercase() }.toSet()
-    val places = (existing + RoomSuggestions).distinctBy { it.lowercase() }
+    val suggestions = roomSuggestions(strings)
+    val places = (existing + suggestions).distinctBy { it.lowercase() }
     // A different soft shape per place keeps the grid playful without needing colour coding.
     val shapes = listOf(MaterialShapes.Cookie4Sided, MaterialShapes.Clover4Leaf, MaterialShapes.Sunny, MaterialShapes.Pill, MaterialShapes.Cookie6Sided, MaterialShapes.Puffy)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -56,7 +57,7 @@ fun RoomPickerSheet(existing: List<String>, onSave: (String) -> Unit, onDismiss:
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 ShapeIcon(
-                                    spotIcon(place),
+                                    spotIcon(place, suggestions),
                                     shapes[(row * 3 + col) % shapes.size],
                                     containerColor = if (isSaved) scheme.secondary else scheme.primaryContainer,
                                     contentColor = if (isSaved) scheme.onSecondary else scheme.onPrimaryContainer,
@@ -95,9 +96,9 @@ fun RoomPickerSheet(existing: List<String>, onSave: (String) -> Unit, onDismiss:
     }
 }
 
-internal fun spotIcon(name: String): ImageVector {
+internal fun spotIcon(name: String, suggestions: List<String>): ImageVector {
     // Catalog order is stable across languages; custom names retain the English keyword fallback.
-    val suggestion = RoomSuggestions.indexOfFirst { it.equals(name, ignoreCase = true) }
+    val suggestion = suggestions.indexOfFirst { it.equals(name, ignoreCase = true) }
     val icons = listOf(
         Icons.Rounded.Weekend, Icons.Rounded.Kitchen, Icons.Rounded.Bed,
         Icons.Rounded.Computer, Icons.Rounded.ChildCare, Icons.Rounded.Bathtub,

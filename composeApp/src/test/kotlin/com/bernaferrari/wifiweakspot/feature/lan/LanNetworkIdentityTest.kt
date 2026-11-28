@@ -11,7 +11,6 @@ import com.bernaferrari.wifiweakspot.core.lan.AndroidLanScanner
 import com.bernaferrari.wifiweakspot.core.lan.LanScanner
 import com.bernaferrari.wifiweakspot.core.lan.LanUnavailable
 import com.bernaferrari.wifiweakspot.core.lan.LanUnavailableReason
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.lan.deviceWebUrl
 import com.bernaferrari.wifiweakspot.core.lan.lanNetworkKey
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
@@ -142,7 +141,7 @@ class LanNetworkIdentityTest {
             runCurrent()
             vm.scanOnOpen()
             advanceUntilIdle()
-            assertEquals(LanUiState.Error(appStrings.domain.lanVpnUnavailable), vm.uiState.value)
+            assertEquals(LanUiState.Error(LanError.VpnUnavailable), vm.uiState.value)
             coVerify(exactly = 0) { dao.saveLanDevices(any()) }
         } finally { Dispatchers.resetMain() }
     }

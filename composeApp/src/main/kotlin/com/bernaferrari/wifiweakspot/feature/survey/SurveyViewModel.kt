@@ -1,6 +1,5 @@
 package com.bernaferrari.wifiweakspot.feature.survey
 
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
@@ -12,22 +11,34 @@ import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.WifiScanner
 import com.bernaferrari.wifiweakspot.core.wifi.collectFreshLinkSamples
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koin.core.component.KoinComponent
-import org.koin.core.component.inject
+
+sealed interface SurveyMessage {
+    data object NoFreshScan : SurveyMessage
+    data object NetworkNotSeenHere : SurveyMessage
+    data object ProjectChangedWhileScanning : SurveyMessage
+    data object CouldNotSaveReading : SurveyMessage
+    data object StillSavingMap : SurveyMessage
+    data object CouldNotSaveChanges : SurveyMessage
+    data object CouldNotDeleteItem : SurveyMessage
+    data object CouldNotScan : SurveyMessage
+    data object ChooseAccessPointFirst : SurveyMessage
+    data object SaveMeasurementBeforeExport : SurveyMessage
+    data object CouldNotExportProject : SurveyMessage
+    data class Text(val text: String) : SurveyMessage
+}
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class SurveyViewModel(
     private val wifiScanner: WifiScanner,
     private val dao: WifiWeakspotDao,
-    private val exportManager: ExportManager
-) : ViewModel(), KoinComponent {
-    private val networkStatus: com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository by inject()
+    private val exportManager: ExportManager,
+    private val networkStatus: com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
+) : ViewModel() {
 
 
 
@@ -62,7 +73,7 @@ class SurveyViewModel(
     /** True while a reading comes from the live link (known length); false while waiting on a scan. */
     private val _readingIsTimed = MutableStateFlow(true)
     val readingIsTimed = _readingIsTimed.asStateFlow()
-    private val _message = MutableStateFlow<String?>(null)
+    private val _message = MutableStateFlow<SurveyMessage?>(null)
     val message = _message.asStateFlow()
 
     private val _isUpdatingProject = MutableStateFlow(false)
@@ -117,9 +128,9 @@ class SurveyViewModel(
                         scanned?.let { freshSurveyMeasurement(it, request.targetBssid, requestedAt, com.bernaferrari.wifiweakspot.core.util.nowMillis()) }
                             .also { found ->
                                 if (found == null) _message.value = if (scanned == null) {
-                                    appStrings.survey.noFreshScan
+                                    SurveyMessage.NoFreshScan
                                 } else {
-                                    appStrings.survey.networkNotSeenHere
+                                    SurveyMessage.NetworkNotSeenHere
                                 }
                             }
                     }
@@ -129,7 +140,7 @@ class SurveyViewModel(
                         // The UI flow may still show the previous target immediately after a write.
                         val persisted = dao.getAllProjects().first().find { it.id == request.projectId }
                         if (persisted?.targetBssid?.equals(request.targetBssid, ignoreCase = true) != true) {
-                            _message.value = appStrings.survey.projectChangedWhileScanning
+                            _message.value = SurveyMessage.ProjectChangedWhileScanning
                             return@withLock
                         }
                         val position = request.position
@@ -151,7 +162,7 @@ class SurveyViewModel(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
-                    _message.value = appStrings.survey.couldNotSaveReading
+                    _message.value = SurveyMessage.CouldNotSaveReading
                 } finally {
                     _isSampling.value = false
                 }
@@ -160,17 +171,23 @@ class SurveyViewModel(
     }
 
     fun dismissMessage() { _message.value = null }
-    fun reportMessage(message: String) { _message.value = message }
+    fun reportMessage(message: String) { _message.value = SurveyMessage.Text(message) }
 
     /**
      * One tap from "Create a map": named "Home" (then "Home 2"…) and already measuring the
      * Wi-Fi this phone is on, so the first thing people do is tap where they stand.
      */
-    fun createMap() {
+    fun createMap(defaultName: (Int) -> String) {
         viewModelScope.launch {
             val taken = projects.value.map { it.name }.toSet()
-            val name = generateSequence(1) { it + 1 }.map { appStrings.survey.defaultMapName(it) }.first { it !in taken }
-            val status = runCatching { networkStatus.getCurrentNetworkStatus().first() }.getOrNull()
+            val name = generateSequence(1) { it + 1 }.map { defaultName(it) }.first { it !in taken }
+            val status = try {
+                networkStatus.getCurrentNetworkStatus().first()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
             createProject(name, target = status?.takeIf { it.isConnected && it.bssid.isNotBlank() && it.bssid != "02:00:00:00:00:00" }?.let { it.ssid to it.bssid })
         }
     }
@@ -178,7 +195,7 @@ class SurveyViewModel(
     fun createProject(name: String, target: Pair<String, String>? = null) {
         if (name.isBlank()) return
         if (_isUpdatingProject.value) {
-            _message.value = appStrings.survey.stillSavingMap
+            _message.value = SurveyMessage.StillSavingMap
             return
         }
         _isUpdatingProject.value = true
@@ -196,7 +213,7 @@ class SurveyViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                _message.value = appStrings.common.couldNotSaveChanges
+                _message.value = SurveyMessage.CouldNotSaveChanges
             } finally {
                 _isUpdatingProject.value = false
             }
@@ -206,7 +223,7 @@ class SurveyViewModel(
     fun renameProject(name: String) {
         val project = currentProject.value ?: return
         if (name.isBlank() || name == project.name) return
-        mutateProject(project.id, appStrings.common.couldNotSaveChanges) { persisted ->
+        mutateProject(project.id, SurveyMessage.CouldNotSaveChanges) { persisted ->
             dao.updateSurveyProject(persisted.copy(name = name.trim(), updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
         }
     }
@@ -221,7 +238,8 @@ class SurveyViewModel(
                     dao.markSurveyProjectUsed(project.id, com.bernaferrari.wifiweakspot.core.util.nowMillis())
                 }
             }
-            catch (_: Exception) { _message.value = appStrings.common.couldNotSaveChanges }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { _message.value = SurveyMessage.CouldNotSaveChanges }
         }
     }
 
@@ -237,7 +255,7 @@ class SurveyViewModel(
     /** Removes every reading on one floor. An emptied floor other than 1 disappears from the buttons. */
     fun deleteFloor(floor: Int) {
         val project = currentProject.value ?: return
-        mutateProject(project.id, appStrings.common.couldNotDeleteItem) { persisted ->
+        mutateProject(project.id, SurveyMessage.CouldNotDeleteItem) { persisted ->
             dao.deleteFloorPoints(persisted.id, floor)
             if (_currentProjectId.value == project.id && _selectedFloor.value == floor) setFloor(1)
         }
@@ -253,18 +271,20 @@ class SurveyViewModel(
         viewModelScope.launch {
             try {
                 if (wifiScanner.awaitNextScan() == null) {
-                    _message.value = appStrings.survey.noFreshScan
+                    _message.value = SurveyMessage.NoFreshScan
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
-                _message.value = appStrings.survey.couldNotScan
+                _message.value = SurveyMessage.CouldNotScan
             }
         }
     }
 
     /** A project mutation invalidates samples before its asynchronous database write begins. */
-    private fun mutateProject(projectId: Long, errorMessage: String, action: suspend (SurveyProjectEntity) -> Unit) {
+    private fun mutateProject(projectId: Long, errorMessage: SurveyMessage, action: suspend (SurveyProjectEntity) -> Unit) {
         if (_isUpdatingProject.value) {
-            _message.value = appStrings.survey.stillSavingMap
+            _message.value = SurveyMessage.StillSavingMap
             return
         }
         _isUpdatingProject.value = true
@@ -289,7 +309,7 @@ class SurveyViewModel(
     fun selectTarget(network: WifiNetwork) {
         val project = currentProject.value ?: return
         if (project.targetBssid.equals(network.bssid, ignoreCase = true)) return
-        mutateProject(project.id, appStrings.common.couldNotSaveChanges) { persisted ->
+        mutateProject(project.id, SurveyMessage.CouldNotSaveChanges) { persisted ->
             dao.replaceSurveyTarget(persisted.copy(
                 targetSsid = network.ssid, targetBssid = network.bssid, updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()
             ))
@@ -299,7 +319,7 @@ class SurveyViewModel(
 
     fun setFloorplan(path: String?, onReplaced: (String?) -> Unit = {}) {
         val project = currentProject.value ?: return
-        mutateProject(project.id, appStrings.common.couldNotSaveChanges) { persisted ->
+        mutateProject(project.id, SurveyMessage.CouldNotSaveChanges) { persisted ->
             dao.updateSurveyProject(persisted.copy(imagePath = path, updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
             onReplaced(persisted.imagePath)
         }
@@ -311,7 +331,7 @@ class SurveyViewModel(
     }
 
     fun renamePoint(point: SurveyPointEntity, name: String) {
-        mutateProject(point.projectId, appStrings.common.couldNotSaveChanges) {
+        mutateProject(point.projectId, SurveyMessage.CouldNotSaveChanges) {
             val current = dao.getPointsForProject(point.projectId).first().find { it.id == point.id } ?: return@mutateProject
             dao.updateSurveyPoint(current.copy(label = name.trim().take(60).ifBlank { null }))
         }
@@ -321,13 +341,13 @@ class SurveyViewModel(
 
     private fun requestPoint(x: Float, y: Float, pointId: Long? = null) {
         if (_isUpdatingProject.value) {
-            _message.value = appStrings.survey.stillSavingMap
+            _message.value = SurveyMessage.StillSavingMap
             return
         }
         val project = currentProject.value ?: return
         val target = project.targetBssid
         if (target == null) {
-            _message.value = appStrings.survey.chooseAccessPointFirst
+            _message.value = SurveyMessage.ChooseAccessPointFirst
             return
         }
         if (!x.isFinite() || !y.isFinite()) return
@@ -337,13 +357,13 @@ class SurveyViewModel(
     }
 
     fun deletePoint(point: com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity) {
-        mutateProject(point.projectId, appStrings.common.couldNotDeleteItem) { dao.deleteSurveyPoint(point.id) }
+        mutateProject(point.projectId, SurveyMessage.CouldNotDeleteItem) { dao.deleteSurveyPoint(point.id) }
     }
 
     fun undoLastPoint() {
         val last = currentPoints.value.lastOrNull() ?: return
         val previous = lastRecheckedPoint?.takeIf { it.id == last.id && it.projectId == last.projectId }
-        mutateProject(last.projectId, appStrings.common.couldNotDeleteItem) {
+        mutateProject(last.projectId, SurveyMessage.CouldNotDeleteItem) {
             if (previous == null) dao.deleteSurveyPoint(last.id)
             else {
                 val current = dao.getPointsForProject(last.projectId).first().find { it.id == last.id }
@@ -354,7 +374,7 @@ class SurveyViewModel(
     }
 
     fun deleteProject(project: SurveyProjectEntity, onDeleted: (String?) -> Unit = {}) {
-        mutateProject(project.id, appStrings.common.couldNotDeleteItem) { persisted ->
+        mutateProject(project.id, SurveyMessage.CouldNotDeleteItem) { persisted ->
             dao.deleteProject(persisted) // Room's foreign key cascades to its points.
             onDeleted(persisted.imagePath)
         }
@@ -378,7 +398,7 @@ class SurveyViewModel(
                     project to dao.getPointsForProject(projectId).first().sortedWith(compareBy({ it.timestamp }, { it.id }))
                 } ?: return@launch
                 val (project, points) = snapshot
-                if (points.isEmpty()) { _message.value = appStrings.survey.saveMeasurementBeforeExport; return@launch }
+                if (points.isEmpty()) { _message.value = SurveyMessage.SaveMeasurementBeforeExport; return@launch }
                 val csv = mutableListOf("Timestamp,X_Ratio,Y_Ratio,RSSI_dBm,SSID,BSSID,Floor_ID,Label")
                 points.forEach { p -> csv += listOf(p.timestamp, p.x, p.y, p.rssi, csvField(p.ssid ?: ""),
                     csvField(p.bssid ?: ""), p.floorId, csvField(p.label ?: "")).joinToString(",") }
@@ -386,13 +406,12 @@ class SurveyViewModel(
                 exportManager.exportCsv(csv, "Survey_${safeName}_${com.bernaferrari.wifiweakspot.core.util.nowMillis()}")
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) { _message.value = appStrings.survey.couldNotExportProject }
+            } catch (_: Exception) { _message.value = SurveyMessage.CouldNotExportProject }
         }
     }
 
     override fun onCleared() {
         sampleRequests.close()
-        super.onCleared()
     }
 
 }

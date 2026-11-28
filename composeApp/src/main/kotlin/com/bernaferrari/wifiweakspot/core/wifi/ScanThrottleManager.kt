@@ -1,6 +1,5 @@
 package com.bernaferrari.wifiweakspot.core.wifi
 
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -12,9 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 interface ScanThrottleManager {
     /** Current throttle state */
     val throttleState: StateFlow<ThrottleState>
-    
-    /** Whether developer mode throttling bypass is enabled */
-    val isThrottlingDisabled: Flow<Boolean>
     
     /** Record a scan attempt */
     fun recordScan()

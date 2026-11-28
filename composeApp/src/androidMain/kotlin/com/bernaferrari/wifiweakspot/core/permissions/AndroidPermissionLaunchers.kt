@@ -5,6 +5,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,7 +35,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
     val startedAt = remember { longArrayOf(0L) }
     // Saved with the screen: Android may rebuild it while the picker is open, and the photo must
     // still reach the map it was picked for.
-    var floorplanTarget by rememberSaveable { mutableStateOf(0L) }
+    var floorplanTarget by rememberSaveable { mutableLongStateOf(0L) }
     val floorplanPick = remember { MutableStateFlow<FloorplanPick?>(null) }
 
     val scan = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->

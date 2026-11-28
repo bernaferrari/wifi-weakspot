@@ -66,13 +66,15 @@ enum class ToolType {
     PING, DNS, PORT_SCAN
 }
 
+enum class ToolsError { InvalidTarget, ConnectionChanged, DiagnosticFailed }
+
 sealed interface ToolsUiState {
     data object Home : ToolsUiState
     data class Running(val tool: ToolType, val target: String) : ToolsUiState
     data class PingResult(val target: String, val results: List<String>) : ToolsUiState
     data class DnsResult(val query: String, val records: List<String>) : ToolsUiState
     data class PortScanResult(val host: String, val ports: List<Pair<Int, String>>) : ToolsUiState
-    data class Error(val message: String) : ToolsUiState
+    data class Error(val error: ToolsError) : ToolsUiState
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -85,6 +87,8 @@ fun ToolsScreen(
     onBack: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val recentTargets by viewModel.recentTargets.collectAsStateWithLifecycle()
     val haptics = rememberWifiWeakspotHapticFeedback()
     val reduceMotion = LocalReduceMotion.current
 
@@ -150,6 +154,8 @@ fun ToolsScreen(
                         tools = tools,
                         inputText = inputText,
                         initialTool = initialTool,
+                        gateway = status.gateway.takeIf { status.isConnected && it.isNotBlank() },
+                        recentTargets = recentTargets,
                         onInputChange = { inputText = it },
                         bottomInset = bottomInset,
                         onToolSelect = { tool ->
@@ -194,7 +200,11 @@ fun ToolsScreen(
                 is ToolsUiState.Error -> {
                     Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         Text(strings.tools.diagnosticFailed, style = MaterialTheme.typography.headlineSmall)
-                        Text(state.message, color = MaterialTheme.colorScheme.error)
+                        Text(when (state.error) {
+                            ToolsError.InvalidTarget -> strings.tools.invalidTarget
+                            ToolsError.ConnectionChanged -> strings.tools.connectionChangedRunAgain
+                            ToolsError.DiagnosticFailed -> strings.tools.diagnosticCouldNotComplete
+                        }, color = MaterialTheme.colorScheme.error)
                         Button(onClick = { viewModel.reset() }) { Text(strings.tools.tryAgain) }
                     }
                 }
@@ -217,22 +227,18 @@ fun ToolsHomeContent(
     inputText: String,
     onInputChange: (String) -> Unit,
     onToolSelect: (Tool) -> Unit,
+    modifier: Modifier = Modifier,
+    gateway: String? = null,
+    recentTargets: List<String> = emptyList(),
     initialTool: ToolType? = null,
-    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
-    modifier: Modifier = Modifier
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val hasInput = inputText.isNotBlank()
     val scheme = MaterialTheme.colorScheme
     // Your router is the most useful thing to test at home, so it's the first suggestion.
-    val statusRepository: com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository = org.koin.compose.koinInject()
-    val status by remember(statusRepository) { statusRepository.getCurrentNetworkStatus(refreshIntervalMs = 10_000) }
-        .collectAsStateWithLifecycle(initialValue = com.bernaferrari.wifiweakspot.core.model.NetworkStatus.Disconnected)
-    val dao: com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao = org.koin.compose.koinInject()
-    val recent by remember(dao) {
-        dao.getToolHistory().map { results -> results.map { it.target }.distinct().take(4) }
-    }.collectAsState(initial = emptyList())
+    val recent = recentTargets
     val suggestions = listOfNotNull(
-        status.gateway.takeIf { status.isConnected && it.isNotBlank() }?.let { strings.common.yourRouter to it },
+        gateway?.let { strings.common.yourRouter to it },
         "Google" to "google.com",
         "Cloudflare" to "1.1.1.1"
     )
@@ -417,7 +423,7 @@ fun RunningToolContent(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "running")
-    val pulse by infiniteTransition.animateAccessibleFloat(
+    val pulse = infiniteTransition.animateAccessibleFloat(
         initialValue = 0.9f,
         targetValue = 1.1f,
         animationSpec = infiniteRepeatable(
@@ -435,7 +441,11 @@ fun RunningToolContent(
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.size(100.dp).scale(pulse)
+            modifier = Modifier.size(100.dp).graphicsLayer {
+                val scale = pulse.value
+                scaleX = scale
+                scaleY = scale
+            }
         ) {
             Box(contentAlignment = Alignment.Center) {
                 CircularWavyProgressIndicator(

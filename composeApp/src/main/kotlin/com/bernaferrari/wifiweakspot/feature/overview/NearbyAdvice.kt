@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.feature.overview
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.competitorsOf
@@ -14,16 +15,17 @@ internal fun nearbyAdvice(
     networks: List<WifiNetwork>,
     connectedBssid: String?,
     connectedFrequency: Int,
-    nowMillis: Long
+    nowMillis: Long,
+    strings: Strings = appStrings
 ): NearbyAdvice {
     val latest = networks.maxOfOrNull { it.timestamp } ?: 0L
     val fresh = latest > 0 && nowMillis - latest in 0..45_000
-    if (!fresh) return NearbyAdvice(false, appStrings.analyze.nearbyStale, networks.size)
+    if (!fresh) return NearbyAdvice(false, strings.analyze.nearbyStale, networks.size)
     val recent = networks.filter { it.timestamp > 0 && nowMillis - it.timestamp in 0..45_000 }
     val connected = recent.firstOrNull {
         it.bssid.equals(connectedBssid, ignoreCase = true) &&
             it.frequency == connectedFrequency && nowMillis - it.timestamp in 0..45_000
-    } ?: return NearbyAdvice(true, appStrings.analyze.nearbyNoConnection, recent.size)
+    } ?: return NearbyAdvice(true, strings.analyze.nearbyNoConnection, recent.size)
     val occupied = occupiedFrequencySegments(connected)
     val overlap = groupByRadio(recent.competitorsOf(connectedBssid, connectedFrequency))
         .count { radio ->
@@ -32,5 +34,5 @@ internal fun nearbyAdvice(
             }
         }
     val channel = frequencyToChannel(connectedFrequency)
-    return NearbyAdvice(true, appStrings.analyze.nearbyOverlap(overlap, channel), recent.size)
+    return NearbyAdvice(true, strings.analyze.nearbyOverlap(overlap, channel), recent.size)
 }

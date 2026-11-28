@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.WifiScanner
 import com.bernaferrari.wifiweakspot.core.wifi.ThrottleState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -89,8 +90,9 @@ class AnalyzeViewModel(
             }
             try {
                 dao.saveWifiScans(rows)
-            } catch (e: Exception) {
-                e.printStackTrace()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
             }
         }
     }

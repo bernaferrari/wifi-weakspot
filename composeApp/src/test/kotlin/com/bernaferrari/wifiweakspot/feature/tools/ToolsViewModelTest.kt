@@ -25,7 +25,7 @@ class ToolsViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val scanner = mockk<PortScanner>()
-            val dao = mockk<WifiWeakspotDao>(relaxed = true)
+            val dao = mockk<WifiWeakspotDao>(relaxed = true).also { every { it.getToolHistory() } returns kotlinx.coroutines.flow.flowOf(emptyList()) }
             val saved = slot<ToolResultEntity>()
             coEvery { scanner.scanCommonPorts("192.168.1.12") } returns PortScanResult("192.168.1.12",
                 listOf(PortResult(8080, PortStatus.OPEN, "HTTP-Proxy", null), PortResult(22, PortStatus.CLOSED, "SSH", null)), "TCP Connect", 200)
@@ -43,7 +43,7 @@ class ToolsViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val scanner = mockk<PortScanner>()
-            val dao = mockk<WifiWeakspotDao>()
+            val dao = mockk<WifiWeakspotDao>().also { every { it.getToolHistory() } returns kotlinx.coroutines.flow.flowOf(emptyList()) }
             val saved = CompletableDeferred<Unit>()
             coEvery { scanner.scanCommonPorts(any()) } returns PortScanResult("192.168.1.12", emptyList(), "TCP Connect", 10)
             coEvery { dao.insertToolResult(any()) } coAnswers { saved.await() }
@@ -61,7 +61,7 @@ class ToolsViewModelTest {
         try {
             val scanner = mockk<PortScanner>()
             coEvery { scanner.scanCommonPorts(any()) } returns PortScanResult("192.168.1.12", emptyList(), "TCP Connect", 10)
-            val dao = mockk<WifiWeakspotDao>(relaxed = true)
+            val dao = mockk<WifiWeakspotDao>(relaxed = true).also { every { it.getToolHistory() } returns kotlinx.coroutines.flow.flowOf(emptyList()) }
             val vm = ToolsViewModel(mockk(), mockk(), scanner, dao, status())
             vm.open(ToolType.PORT_SCAN, "192.168.1.12")
             advanceUntilIdle()
@@ -75,9 +75,9 @@ class ToolsViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val scanner = mockk<PortScanner>()
-            val vm = ToolsViewModel(mockk(), mockk(), scanner, mockk(), status())
+            val vm = ToolsViewModel(mockk(), mockk(), scanner, mockk<WifiWeakspotDao>().also { every { it.getToolHistory() } returns kotlinx.coroutines.flow.flowOf(emptyList()) }, status())
             vm.startTool(ToolType.PORT_SCAN, "https://example.test/path")
-            assertTrue(vm.uiState.value is ToolsUiState.Error)
+            assertEquals(ToolsUiState.Error(ToolsError.InvalidTarget), vm.uiState.value)
             coVerify(exactly = 0) { scanner.scanCommonPorts(any()) }
         } finally { Dispatchers.resetMain() }
     }
@@ -92,14 +92,14 @@ class ToolsViewModelTest {
             val scanner = mockk<PortScanner>()
             val result = CompletableDeferred<PortScanResult>()
             coEvery { scanner.scanCommonPorts(any()) } coAnswers { result.await() }
-            val dao = mockk<WifiWeakspotDao>(relaxed = true)
+            val dao = mockk<WifiWeakspotDao>(relaxed = true).also { every { it.getToolHistory() } returns kotlinx.coroutines.flow.flowOf(emptyList()) }
             val vm = ToolsViewModel(mockk(), mockk(), scanner, dao, repository)
             vm.startTool(ToolType.PORT_SCAN, "192.168.1.12")
             runCurrent()
             current.value = connection.copy(bssid = "aa:bb:cc:dd:ee:02", ssid = "Office")
             result.complete(PortScanResult("192.168.1.12", emptyList(), "TCP Connect", 10))
             advanceUntilIdle()
-            assertTrue(vm.uiState.value is ToolsUiState.Error)
+            assertEquals(ToolsUiState.Error(ToolsError.ConnectionChanged), vm.uiState.value)
             coVerify(exactly = 0) { dao.insertToolResult(any()) }
         } finally { Dispatchers.resetMain() }
     }

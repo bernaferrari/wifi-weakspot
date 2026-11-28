@@ -2,20 +2,17 @@ package com.bernaferrari.wifiweakspot.core.root
 
 import android.content.Context
 import android.os.Build
-import kotlinx.coroutines.CoroutineScope
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 class AndroidRootAccess(context: Context) : RootAccess {
     private val prefs = context.getSharedPreferences("root_prefs", Context.MODE_PRIVATE)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow(initialState())
     override val state: StateFlow<RootState> = _state.asStateFlow()
 
@@ -35,37 +32,37 @@ class AndroidRootAccess(context: Context) : RootAccess {
             // Android 9 and 10 keep the throttle in a global setting that root can switch off.
             run("settings put global wifi_scan_throttle_enabled 0", timeoutSeconds = 10)
         }
-        prefs.edit().putBoolean(KEY_ENABLED, granted).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, granted) }
         _state.value = if (granted) RootState.Enabled else RootState.Denied
         granted
     }
 
     override fun disable() {
-        prefs.edit().putBoolean(KEY_ENABLED, false).apply()
+        prefs.edit { putBoolean(KEY_ENABLED, false) }
         _state.value = if (isSuInstalled()) RootState.Available else RootState.NotRooted
     }
 
-    override fun requestScan(): Boolean {
-        if (!isEnabled) return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false // Throttle already off; use the app scan.
-        scope.launch {
-            if (run("cmd wifi start-scan", timeoutSeconds = 10) == null) {
-                // Root was revoked in the root manager; fall back to the normal path.
-                prefs.edit().putBoolean(KEY_ENABLED, false).apply()
-                _state.value = RootState.Denied
-            }
+    override suspend fun requestScan(): Boolean = withContext(Dispatchers.IO) {
+        if (!isEnabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return@withContext false
+        if (run("cmd wifi start-scan", timeoutSeconds = 5) == null) {
+            // Root was revoked in the root manager; fall back to the normal path.
+            prefs.edit { putBoolean(KEY_ENABLED, false) }
+            _state.value = RootState.Denied
+            false
+        } else {
+            true
         }
-        return true
     }
 
     private fun run(command: String, timeoutSeconds: Long): String? = runCatching {
         val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-        if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+        try {
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) return null
+            val output = process.inputStream.bufferedReader().use { it.readText() }
+            output.takeIf { process.exitValue() == 0 }
+        } finally {
             process.destroy()
-            return null
         }
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        output.takeIf { process.exitValue() == 0 }
     }.getOrNull()
 
     private fun isSuInstalled(): Boolean =

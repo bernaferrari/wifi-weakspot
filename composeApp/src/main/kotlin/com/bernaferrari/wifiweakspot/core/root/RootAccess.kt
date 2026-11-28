@@ -28,6 +28,6 @@ interface RootAccess {
     suspend fun enable(): Boolean
     fun disable()
 
-    /** Fire-and-forget scan through the root shell. Returns false when root is not enabled. */
-    fun requestScan(): Boolean
+    /** Scan through the root shell. Returns false when root cannot start it. */
+    suspend fun requestScan(): Boolean
 }

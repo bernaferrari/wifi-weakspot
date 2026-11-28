@@ -6,27 +6,21 @@ import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
 import com.bernaferrari.wifiweakspot.core.database.entities.SpeedTestResultEntity
 import com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
-import com.bernaferrari.wifiweakspot.core.rooms.CoverageSummary
-import com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository
-import com.bernaferrari.wifiweakspot.core.rooms.coverageSummary
 import com.bernaferrari.wifiweakspot.core.lan.lanNetworkKey
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
-import com.bernaferrari.wifiweakspot.core.rooms.forNetwork
 import kotlinx.coroutines.flow.stateIn
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OverviewViewModel(
     networkStatusRepository: NetworkStatusRepository,
     dao: WifiWeakspotDao,
-    roomCheckRepository: RoomCheckRepository,
     wifiScanner: com.bernaferrari.wifiweakspot.core.wifi.WifiScanner
 ) : ViewModel() {
 
@@ -59,9 +53,4 @@ class OverviewViewModel(
     val savedTests: StateFlow<Int> = dao.countSpeedTests()
         .catch { emit(0) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
-
-    val rooms: StateFlow<CoverageSummary> = combine(roomCheckRepository.readings, networkStatus) { list, status ->
-            coverageSummary(list.forNetwork(status.ssid, status.bssid))
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), coverageSummary(emptyList()))
 }

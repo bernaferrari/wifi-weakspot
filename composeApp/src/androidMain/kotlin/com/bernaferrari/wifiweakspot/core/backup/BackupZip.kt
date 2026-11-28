@@ -68,7 +68,7 @@ internal object BackupZip {
                 } else {
                     // The generated filename is unrelated to untrusted ZIP paths.
                     val file = File.createTempFile("image-", ".bin", stagingDirectory)
-                    file.outputStream().use { copyLimited(zip, it, limit, count) }
+                    file.outputStream().use { output -> copyLimited(zip, output, limit, count) }
                     images[entry.name] = file
                 }
                 zip.closeEntry()

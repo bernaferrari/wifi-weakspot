@@ -18,9 +18,6 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SurveyViewModelTest {
@@ -42,10 +39,6 @@ class SurveyViewModelTest {
 
     @Before fun setup() {
         Dispatchers.setMain(StandardTestDispatcher())
-        startKoin { modules(module {
-            // Not on the mapped access point: readings take the scan path these tests cover.
-            single<com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository> { link }
-        }) }
         every { dao.getAllProjects() } returns projects
         every { dao.getPointsForProject(any()) } answers {
             val projectId = firstArg<Long>()
@@ -83,11 +76,11 @@ class SurveyViewModelTest {
             points.value = points.value.filterNot { it.projectId == updated.id }
             projects.value = projects.value.map { if (it.id == updated.id) updated else it }
         }
-        model = SurveyViewModel(scanner, dao, exports)
+        model = SurveyViewModel(scanner, dao, exports, link)
         store.put("survey", model)
     }
 
-    @After fun teardown() { store.clear(); stopKoin(); Dispatchers.resetMain() }
+    @After fun teardown() { store.clear(); Dispatchers.resetMain() }
 
     @Test fun existingProjectsAutomaticallyReopenAndCanBeSwitched() = runTest {
         runCurrent()
@@ -108,7 +101,7 @@ class SurveyViewModelTest {
                 5180, 36, -50, 400, "192.168.1.2", true, ""))
         coEvery { dao.insertSurveyProject(any()) } returns 3L
         runCurrent()
-        model.createMap()
+        model.createMap { "Home $it" }
         runCurrent()
         coVerify(exactly = 1) { dao.insertSurveyProject(match { it.targetBssid == null && it.targetSsid == null }) }
     }
@@ -119,7 +112,7 @@ class SurveyViewModelTest {
         model.addPoint(0.5f, 0.5f)
         runCurrent()
         assertTrue(points.value.isEmpty())
-        assertTrue(model.message.value!!.contains("fresh scan"))
+        assertEquals(SurveyMessage.NoFreshScan, model.message.value)
         coVerify(exactly = 0) { dao.insertSurveyPoint(any()) }
     }
 
@@ -129,7 +122,7 @@ class SurveyViewModelTest {
         model.addPoint(0.5f, 0.5f)
         runCurrent()
         assertTrue(points.value.isEmpty())
-        assertTrue(model.message.value!!.contains("didn't show up"))
+        assertEquals(SurveyMessage.NetworkNotSeenHere, model.message.value)
     }
 
     @Test fun selectedRadioIsSavedWithItsRealObservationTime() = runTest {
@@ -214,7 +207,7 @@ class SurveyViewModelTest {
         model.selectProject(2)
         runCurrent()
         store.clear()
-        model = SurveyViewModel(scanner, dao, exports)
+        model = SurveyViewModel(scanner, dao, exports, link)
         store.put("reopened", model)
         runCurrent()
         assertEquals(2L, model.currentProject.value?.id)

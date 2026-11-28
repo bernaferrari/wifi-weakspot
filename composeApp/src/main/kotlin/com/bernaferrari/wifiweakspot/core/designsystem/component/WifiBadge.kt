@@ -44,7 +44,7 @@ fun WifiBadge(rssi: Int, modifier: Modifier = Modifier, size: androidx.compose.u
     val shape = remember(animatedRssi) { signalShape { animatedRssi.value } }
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
     val colors = if (display == SignalDisplay.Percentage) signalBadgeColors(quality) else signalColors(quality)
-    val badgeDescription = strings.common.signalBadgeDescription(quality.label, display.reading(rssi))
+    val badgeDescription = strings.common.signalBadgeDescription(quality.label(strings), display.reading(rssi))
     androidx.compose.foundation.layout.Box(
         modifier
             .size(size)

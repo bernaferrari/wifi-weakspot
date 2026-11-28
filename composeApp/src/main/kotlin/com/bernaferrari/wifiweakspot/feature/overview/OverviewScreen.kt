@@ -80,7 +80,6 @@ import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapti
 import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
-import com.bernaferrari.wifiweakspot.core.rooms.CoverageSummary
 import com.bernaferrari.wifiweakspot.core.util.relativeTime
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
 import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
@@ -118,8 +117,6 @@ fun OverviewScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showConnectionDetail by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val common = strings.common
-    val sharedCatalog = strings
-    val sCatalog = strings
     val s = strings.analyze
 
     Scaffold(
@@ -159,9 +156,9 @@ fun OverviewScreen(
                 item(key = "setup") {
                     SetupCard(
                         icon = if (needsPermission) Icons.Rounded.WifiFind else Icons.Rounded.LocationOn,
-                        title = if (needsPermission) sharedCatalog.common.permissionScreenTitle else s.turnOnLocation,
+                        title = if (needsPermission) common.permissionScreenTitle else s.turnOnLocation,
                         body = if (needsPermission) s.scanPermissionBody else s.locationOffBody,
-                        action = if (needsPermission) sCatalog.common.permissionAllowAccess else s.turnOnLocation,
+                        action = if (needsPermission) common.permissionAllowAccess else s.turnOnLocation,
                         onAction = {
                             haptics.click()
                             if (needsPermission) onRequestScanPermission()
@@ -185,7 +182,7 @@ fun OverviewScreen(
 
             item(key = "toolsHeader") {
                 Text(
-                    sharedCatalog.common.tools,
+                    common.tools,
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(start = 4.dp, top = 12.dp).semantics { heading() }
                 )
@@ -208,7 +205,7 @@ fun OverviewScreen(
                         QuickTileSpec(
                             common.routerCheck,
                             latestSpeed?.pingMs?.takeIf { it >= 0f }?.let { s.routerCheckLastTime(it.fixed(1)) }
-                                ?: sharedCatalog.common.responseTime,
+                                ?: common.responseTime,
                             routerGauge?.icon ?: Icons.Rounded.Speed, MaterialShapes.Sunny,
                             routerGauge?.colors?.container ?: scheme.primaryContainer, routerGauge?.colors?.onContainer ?: scheme.onPrimaryContainer, onNavigateToSpeedTest
                         ),
@@ -221,7 +218,7 @@ fun OverviewScreen(
 
             if (status.isConnected && !status.internetValidated) {
                 item(key = "advice") {
-                    val advice = connectionAdvice(status)
+                    val advice = connectionAdvice(status, strings)
                     Card(
                         shape = WifiWeakspotShapes.large,
                         colors = CardDefaults.cardColors(
@@ -241,6 +238,7 @@ fun OverviewScreen(
     }
 
     if (showConnectionDetail && status.hasSignalMeasurement) {
+        val currentStrings = strings
         val network = connectionDetails(status, nearby, com.bernaferrari.wifiweakspot.core.util.nowMillis())
         val favorites by settings.favoriteBssids.collectAsState(initial = emptySet())
         androidx.compose.material3.ModalBottomSheet(
@@ -254,8 +252,8 @@ fun OverviewScreen(
                 onToggleFavorite = { scope.launch { settings.toggleFavorite(network.bssid) } },
                 onShare = {
                     platform.share(
-                        "${network.ssid}\n" + s.shareNetworkLine(network.rssi, com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel(network.frequency), com.bernaferrari.wifiweakspot.core.wifi.bandLabel(network.frequency)),
-                        sCatalog.common.share
+                        "${network.ssid}\n" + s.shareNetworkLine(network.rssi, com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel(network.frequency), com.bernaferrari.wifiweakspot.core.wifi.bandLabel(network.frequency, currentStrings)),
+                        common.share
                     )
                 }
             )
@@ -269,8 +267,6 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
     val colors = signalColors(quality ?: SignalQuality.DeadZone)
     val scheme = MaterialTheme.colorScheme
     val common = strings.common
-    val sharedCatalog = strings
-    val sCatalog = strings
     val s = strings.analyze
     // Tapping the live card opens everything about this connection, like any network in the list.
     Card(
@@ -295,7 +291,7 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
                     Column(Modifier.weight(1f)) {
                         Text(
                             when {
-                                quality != null -> quality.headline
+                                quality != null -> quality.headline(strings)
                                 status.isConnected -> common.signalUnavailable
                                 !wifiEnabled -> s.wifiOffTitle
                                 else -> s.notOnWifi
@@ -307,7 +303,7 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            if (status.isConnected) status.ssid.ifBlank { strings.survey.connectedWifi } else sharedCatalog.survey.connectToCheck,
+                            if (status.isConnected) status.ssid.ifBlank { strings.survey.connectedWifi } else strings.survey.connectToCheck,
                             style = MaterialTheme.typography.bodyLarge,
                             color = scheme.onSurfaceVariant,
                             maxLines = 2,
@@ -333,10 +329,10 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
             }
             if (quality != null) {
                 Spacer(Modifier.height(16.dp))
-                Text(quality.explanation, style = MaterialTheme.typography.bodyMedium)
+                Text(quality.explanation(strings), style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoPill(bandLabel(status.frequency))
+                    InfoPill(bandLabel(status.frequency, strings))
                     if (status.channel > 0) InfoPill(s.channelChip(status.channel))
                     if (status.linkSpeed > 0) InfoPill(s.linkRateChip(status.linkSpeed))
                     if (status.security.isNotBlank()) InfoPill(if (status.security == "Open") s.noPassword else status.security)

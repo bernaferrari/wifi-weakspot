@@ -186,7 +186,7 @@ fun SettingsScreen(
                         val displays = com.bernaferrari.wifiweakspot.core.wifi.SignalDisplay.entries
                         SettingsChoices(displays, signalDisplay, onSelect = { display ->
                             haptics.light(); scope.launch { settingsRepository.setSignalDisplay(display) }
-                        }) { Text(it.label, maxLines = 1) }
+                        }) { Text(it.label(strings), maxLines = 1) }
                     }
                 }
             }

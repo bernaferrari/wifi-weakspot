@@ -1,6 +1,5 @@
 package com.bernaferrari.wifiweakspot.core.router
 
-import android.content.Context
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -13,12 +12,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 
-class AndroidRouterProbe(private val context: Context) : RouterProbe {
+class AndroidRouterProbe : RouterProbe {
 
     override fun ping(host: String, count: Int, intervalSeconds: Double): Flow<PingEvent> = flow {
         require(host.isNotBlank() && !host.startsWith("-"))
+        val binary = if (':' in host) "ping6" else "ping"
         val process = ProcessBuilder(
-            "ping", "-n", "-c", "$count", "-i", "%.1f".format(java.util.Locale.US, intervalSeconds.coerceAtLeast(0.2)), "-W", "1", host
+            binary, "-n", "-c", "$count", "-i", "%.1f".format(java.util.Locale.US, intervalSeconds.coerceAtLeast(0.2)), "-W", "1", host
         ).redirectErrorStream(true).start()
         var sent = count
         var received = 0

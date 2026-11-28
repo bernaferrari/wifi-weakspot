@@ -98,7 +98,7 @@ class AndroidLanScanner(
             val announced = coroutineScope {
                 val sweeping = java.util.concurrent.atomic.AtomicBoolean(true)
                 val listening = async(Dispatchers.IO) {
-                    runCatching { mdns.discover(keepListening = { sweeping.get() && !isCancelled }) }.getOrDefault(emptyList())
+                    runCatching { mdns.discover(keepListening = { sweeping.get() && !isCancelled }, isCancelled = { isCancelled }) }.getOrDefault(emptyList())
                 }
                 try { sweep(hosts, reached) } finally { sweeping.set(false) }
                 listening.await()

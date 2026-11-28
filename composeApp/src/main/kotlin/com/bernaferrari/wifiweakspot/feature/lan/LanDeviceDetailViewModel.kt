@@ -9,7 +9,6 @@ import com.bernaferrari.wifiweakspot.core.model.lan.LanDevice
 import com.bernaferrari.wifiweakspot.core.lan.lanNetworkKey
 import com.bernaferrari.wifiweakspot.core.lan.sameLanConnection
 import com.bernaferrari.wifiweakspot.core.tools.decodePortScan
-import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +19,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+
+enum class LanDeviceDetailError { ConnectionChanged, CouldNotLoad, ScanBeforeNaming, CouldNotSave }
 
 class LanDeviceDetailViewModel(
     private val dao: WifiWeakspotDao,
@@ -32,7 +33,7 @@ class LanDeviceDetailViewModel(
     /** Open ports from the last check, with their usual service names. */
     private val _ports = MutableStateFlow<List<Pair<Int, String>>>(emptyList())
     val ports = _ports.asStateFlow()
-    private val _error = MutableStateFlow<String?>(null)
+    private val _error = MutableStateFlow<LanDeviceDetailError?>(null)
     val error = _error.asStateFlow()
 
     val status: StateFlow<NetworkStatus> = networkStatusRepository.getCurrentNetworkStatus(refreshIntervalMs = 10_000)
@@ -65,7 +66,7 @@ class LanDeviceDetailViewModel(
                 val scan = key?.let { dao.getLatestPortScan(ip, it) }
                 if (!sameLanConnection(connection, networkStatusRepository.getCurrentNetworkStatus().first())) {
                     _device.value = LanDevice(ip, null, null, null, 0L, false, false, null, emptyList())
-                    _error.value = appStrings.tools.connectionChangedOpenAgain
+                    _error.value = LanDeviceDetailError.ConnectionChanged
                     return@launch
                 }
                 val ports = scan?.let { decodePortScan(it.resultJson) }.orEmpty()
@@ -77,7 +78,7 @@ class LanDeviceDetailViewModel(
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) {
                 _device.value = LanDevice(ip, null, null, null, 0L, false, false, null, emptyList())
-                _error.value = appStrings.tools.couldntLoadDetails
+                _error.value = LanDeviceDetailError.CouldNotLoad
             }
         }
     }
@@ -89,9 +90,9 @@ class LanDeviceDetailViewModel(
         viewModelScope.launch {
             try {
                 if (!sameLanConnection(connection, networkStatusRepository.getCurrentNetworkStatus().first())) {
-                    _error.value = appStrings.tools.connectionChangedOpenAgain
+                    _error.value = LanDeviceDetailError.ConnectionChanged
                 } else if (dao.getLanDevice(device.ipAddress, key) == null) {
-                    _error.value = appStrings.tools.scanBeforeNaming
+                    _error.value = LanDeviceDetailError.ScanBeforeNaming
                 } else {
                     val customName = name.trim().takeIf { it.isNotEmpty() }
                     dao.renameLanDevice(device.ipAddress, key, customName)
@@ -99,7 +100,7 @@ class LanDeviceDetailViewModel(
                     _error.value = null
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { _error.value = appStrings.common.couldNotSaveChanges }
+            catch (_: Exception) { _error.value = LanDeviceDetailError.CouldNotSave }
         }
     }
 }

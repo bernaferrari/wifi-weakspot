@@ -13,17 +13,49 @@ import android.os.Build
 import com.bernaferrari.wifiweakspot.core.domain.NetworkStatusRepository
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import java.net.Inet4Address
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
+internal class RefreshCadenceRegistry(
+    private val intervals: MutableStateFlow<Map<Long, Long>>
+) {
+    val shortestInterval: Flow<Long?> = intervals
+        .map { it.values.minOrNull() }
+        .distinctUntilChanged()
+
+    val currentShortestInterval: Long?
+        get() = intervals.value.values.minOrNull()
+
+    fun add(id: Long, intervalMs: Long) {
+        intervals.update { it + (id to intervalMs.coerceAtLeast(250L)) }
+    }
+
+    fun remove(id: Long) {
+        intervals.update { it - id }
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @SuppressLint("MissingPermission")
 class AndroidNetworkStatusRepository(
     private val context: Context
@@ -31,8 +63,12 @@ class AndroidNetworkStatusRepository(
 
     private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val activeIntervals = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    private val nextSubscriberId = AtomicLong(0)
+    private val refreshCadence = RefreshCadenceRegistry(activeIntervals)
 
-    override fun getCurrentNetworkStatus(refreshIntervalMs: Long): Flow<NetworkStatus> = callbackFlow {
+    private val sharedStatus: SharedFlow<NetworkStatus> = callbackFlow {
         val networkRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
@@ -106,18 +142,33 @@ class AndroidNetworkStatusRepository(
         refreshSelectedWifi()
         // Refresh the selected physical Wi-Fi link even when a VPN is the default network.
         val refresh = launch {
-            while (isActive) {
-                delay(refreshIntervalMs)
-                refreshSelectedWifi()
+            refreshCadence.shortestInterval.collectLatest { intervalMs ->
+                if (intervalMs == null) return@collectLatest
+                while (isActive) {
+                    delay(intervalMs)
+                    refreshSelectedWifi()
+                }
             }
         }
 
         awaitClose {
             refresh.cancel()
-            connectivityManager.unregisterNetworkCallback(callback)
+            runCatching { connectivityManager.unregisterNetworkCallback(callback) }
         }
-    }.onStart {
-        emit(readCurrentStatus())
+    }.conflate().shareIn(
+        scope,
+        SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0),
+        replay = 1
+    )
+
+    override fun getCurrentNetworkStatus(refreshIntervalMs: Long): Flow<NetworkStatus> = flow {
+        val id = nextSubscriberId.incrementAndGet()
+        refreshCadence.add(id, refreshIntervalMs)
+        try {
+            sharedStatus.collect { emit(it) }
+        } finally {
+            refreshCadence.remove(id)
+        }
     }.conflate()
 
     override fun getAirHealth(): Flow<Int> = flow {
@@ -145,13 +196,6 @@ class AndroidNetworkStatusRepository(
             connectivityManager.getNetworkCapabilities(network)?.takeIf(::isPhysicalWifi)
                 ?.let { network to it }
         }
-    }
-
-    private fun readCurrentStatus(): NetworkStatus {
-        val (network, capabilities) = findPhysicalWifi() ?: return NetworkStatus.Disconnected
-        val link = connectivityManager.getLinkProperties(network)
-        return mapWifiInfo(readWifiInfo(capabilities, link), link,
-            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED), com.bernaferrari.wifiweakspot.core.util.nowMillis())
     }
 
     private fun readWifiInfo(capabilities: NetworkCapabilities, link: LinkProperties?, previous: WifiInfo? = null): WifiInfo? {
@@ -193,7 +237,7 @@ class AndroidNetworkStatusRepository(
             .orEmpty()
 
         return NetworkStatus(
-            ssid = if (hasValidSsid) ssidRaw!! else "",
+            ssid = if (hasValidSsid) ssidRaw.orEmpty() else "",
             bssid = info.bssid ?: "",
             frequency = info.frequency,
             channel = frequencyToChannel(info.frequency),

@@ -4,9 +4,17 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
+import com.bernaferrari.wifiweakspot.core.database.entities.toEntity
+import com.bernaferrari.wifiweakspot.core.database.entities.toRoomReading
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -80,35 +88,64 @@ fun List<RoomReading>.forNetwork(ssid: String, bssid: String): List<RoomReading>
 fun List<RoomReading>.upsert(reading: RoomReading): List<RoomReading> =
     filterNot { it.id == reading.id } + reading
 
-class RoomCheckRepository(private val dataStore: DataStore<Preferences>) {
-    private val key = stringPreferencesKey("room_readings_v1")
+class RoomCheckRepository(
+    private val dao: WifiWeakspotDao,
+    private val legacyDataStore: DataStore<Preferences>? = null
+) {
+    private val legacyKey = stringPreferencesKey("room_readings_v1")
     private val json = Json { ignoreUnknownKeys = true }
+    private val migrationMutex = Mutex()
+    private val legacyMigrated = MutableStateFlow(legacyDataStore == null)
 
-    val readings: Flow<List<RoomReading>> = dataStore.data.map { prefs ->
-        prefs[key]?.let { runCatching { json.decodeFromString<List<RoomReading>>(it) }.getOrNull() } ?: emptyList()
+    suspend fun migrateLegacyIfNeeded() {
+        if (legacyMigrated.value) return
+        migrationMutex.withLock {
+            if (legacyMigrated.value) return@withLock
+            val store = legacyDataStore
+            if (store != null) {
+                store.data.first()[legacyKey]?.let { encoded ->
+                    val legacy = runCatching { json.decodeFromString<List<RoomReading>>(encoded) }.getOrDefault(emptyList())
+                    if (legacy.isNotEmpty()) dao.insertMissingRoomReadings(legacy.map { it.toEntity() })
+                    store.edit { it.remove(legacyKey) }
+                }
+            }
+            legacyMigrated.value = true
+        }
     }
 
-    suspend fun save(reading: RoomReading) = update { it.upsert(reading) }
+    val readings: Flow<List<RoomReading>> = dao.getAllRoomReadings()
+        .map { rows -> rows.map { it.toRoomReading() } }
+        .onStart { migrateLegacyIfNeeded() }
 
-    suspend fun saveAll(readings: List<RoomReading>) = update { current -> readings.fold(current) { list, reading -> list.upsert(reading) } }
+    suspend fun save(reading: RoomReading) {
+        migrateLegacyIfNeeded()
+        dao.upsertRoomReading(reading.toEntity())
+    }
+
+    suspend fun saveAll(readings: List<RoomReading>) {
+        migrateLegacyIfNeeded()
+        dao.upsertRoomReadings(readings.map { it.toEntity() })
+    }
 
     /** Import is additive and retry-safe; a local reading always wins an ID collision. */
-    suspend fun importMissing(readings: List<RoomReading>) = update { current ->
-        val existing = current.mapTo(mutableSetOf()) { it.id }
-        current + readings.filter { existing.add(it.id) }
+    suspend fun importMissing(readings: List<RoomReading>) {
+        migrateLegacyIfNeeded()
+        dao.insertMissingRoomReadings(readings.map { it.toEntity() })
     }
 
     /** Remove the room's whole history in one write, so an older check cannot reappear. */
-    suspend fun deleteSpot(spotKey: String) = update { list -> list.filterNot { it.spotKey == spotKey } }
+    suspend fun deleteSpot(spotKey: String) {
+        migrateLegacyIfNeeded()
+        dao.deleteRoomReadingsBySpot(spotKey)
+    }
 
-    suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
+    suspend fun delete(id: String) {
+        migrateLegacyIfNeeded()
+        dao.deleteRoomReading(id)
+    }
 
-    suspend fun clear() = update { emptyList() }
-
-    private suspend fun update(transform: (List<RoomReading>) -> List<RoomReading>) {
-        dataStore.edit { prefs ->
-            val current = prefs[key]?.let { runCatching { json.decodeFromString<List<RoomReading>>(it) }.getOrNull() } ?: emptyList()
-            prefs[key] = json.encodeToString(transform(current))
-        }
+    suspend fun clear() {
+        migrateLegacyIfNeeded()
+        dao.clearRoomReadings()
     }
 }

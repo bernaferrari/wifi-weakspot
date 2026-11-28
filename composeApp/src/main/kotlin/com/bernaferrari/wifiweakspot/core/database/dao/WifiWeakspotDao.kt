@@ -146,6 +146,31 @@ interface WifiWeakspotDao {
         deleteSpeedTests()
     }
 
+    // Room readings
+    @Query("SELECT * FROM room_readings ORDER BY timestamp ASC")
+    fun getAllRoomReadings(): Flow<List<RoomReadingEntity>>
+
+    @Query("SELECT * FROM room_readings ORDER BY timestamp ASC")
+    suspend fun snapshotRoomReadings(): List<RoomReadingEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomReading(reading: RoomReadingEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomReadings(readings: List<RoomReadingEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertMissingRoomReadings(readings: List<RoomReadingEntity>)
+
+    @Query("DELETE FROM room_readings WHERE spotKey = :spotKey")
+    suspend fun deleteRoomReadingsBySpot(spotKey: String)
+
+    @Query("DELETE FROM room_readings WHERE id = :id")
+    suspend fun deleteRoomReading(id: String)
+
+    @Query("DELETE FROM room_readings")
+    suspend fun clearRoomReadings()
+
     // Snapshot queries retain the caller's driver transaction; Flow collection is for observers.
     @Query("SELECT * FROM survey_projects ORDER BY updatedAt DESC")
     suspend fun snapshotSurveyProjects(): List<SurveyProjectEntity>

@@ -124,7 +124,7 @@ class StringsTest {
                                 parameter == Long::class.javaPrimitiveType -> count.toLong()
                                 parameter == Boolean::class.javaPrimitiveType -> count % 2 == 0
                                 parameter == List::class.java -> listOf("Café", "東京", "Sala")
-                                parameter.isEnum -> parameter.enumConstants.first()
+                                parameter.isEnum -> requireNotNull(parameter.enumConstants).first()
                                 else -> error("Add fixture for $parameter")
                             }
                         }

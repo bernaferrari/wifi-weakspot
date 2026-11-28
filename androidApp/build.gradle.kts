@@ -17,7 +17,7 @@ android {
     defaultConfig {
         applicationId = "com.bernaferrari.wifiweakspot"
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = 3
         versionName = "1.0"
     }
@@ -43,7 +43,7 @@ android {
     }
 
     sourceSets.create("screenshots") {
-        kotlin.srcDir("../demo-fixtures/src/main/kotlin")
+        kotlin.directories.add("../demo-fixtures/src/main/kotlin")
     }
 
     buildTypes {
@@ -77,9 +77,9 @@ android {
 dependencies {
     implementation(projects.composeApp)
     implementation(libs.androidx.activity.compose)
-    implementation(compose.components.uiToolingPreview)
+    implementation(libs.compose.ui.tooling.preview)
     "screenshotsImplementation"(libs.koin.android)
     "screenshotsImplementation"(libs.androidx.datastore.preferences.core)
     "screenshotsImplementation"(libs.kotlinx.datetime)
-    debugImplementation(compose.uiTooling)
+    debugImplementation(libs.compose.ui.tooling)
 }

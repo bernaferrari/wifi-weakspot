@@ -107,7 +107,7 @@ fun NearbySummaryCard(
             delay(5_000)
         }
     }
-    val advice = nearbyAdvice(networks, connectedBssid, connectedFrequency, now)
+    val advice = nearbyAdvice(networks, connectedBssid, connectedFrequency, now, strings)
     Card(
         onClick = onClick,
         shape = WifiWeakspotShapes.large,

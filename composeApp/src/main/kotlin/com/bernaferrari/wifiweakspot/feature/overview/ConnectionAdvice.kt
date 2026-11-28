@@ -1,13 +1,14 @@
 package com.bernaferrari.wifiweakspot.feature.overview
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 
 data class ConnectionAdvice(val title: String, val explanation: String)
 
-fun connectionAdvice(status: NetworkStatus): ConnectionAdvice = with(appStrings.analyze) { when {
+fun connectionAdvice(status: NetworkStatus, strings: Strings = appStrings): ConnectionAdvice = with(strings.analyze) { when {
     !status.isConnected -> ConnectionAdvice(
-        appStrings.survey.connectToYourWifi,
+        strings.survey.connectToYourWifi,
         adviceNoWifiBody
     )
     !status.internetValidated -> ConnectionAdvice(

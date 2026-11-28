@@ -4,7 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
-/** Durable handoff from the Room transaction to room readings in DataStore. */
+/** Pre-v8 durable handoff retained so interrupted legacy restores can finish. */
 @Entity(tableName = "backup_imports")
 data class BackupImportEntity(
     @PrimaryKey val archiveId: String,

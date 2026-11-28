@@ -24,3 +24,16 @@ keystore.properties
 # Local tooling and retired experiments
 /.claude/
 /archive/
+/.review/
+
+# Generated store-listing renders and raw captures
+/store-listing/*/raw/
+/store-listing/*/screenshots/
+/store-listing/*/tablet/
+/store-listing/*/desktop/
+/store-listing/*/comparisons/
+/store-listing/*/gallery-*.jpg
+/store-listing/*/saved-draft*.jpg
+/store-listing/*/privacy-policy-saved.jpg
+/store-listing/studio/
+/docs/screenshots/

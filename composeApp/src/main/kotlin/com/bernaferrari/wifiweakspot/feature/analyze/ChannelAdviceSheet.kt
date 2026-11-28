@@ -62,7 +62,7 @@ internal fun ChannelAdviceSheet(snapshot: ChannelAdviceSnapshot, onDismiss: () -
                     Text(s.channelOverlapTitle, style = MaterialTheme.typography.titleSmall)
                     comparisons.forEach { score ->
                         val suggested = score.channelNumber == hint.channel
-                        val description = s.channelAdviceDescription(score.rating.label, score.channelNumber)
+                        val description = s.channelAdviceDescription(score.rating.label(strings), score.channelNumber)
                         Row(
                             Modifier.fillMaxWidth().clearAndSetSemantics {
                                 contentDescription = description

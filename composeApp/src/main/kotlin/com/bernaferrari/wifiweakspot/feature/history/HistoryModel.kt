@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.feature.history
 
+import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.lan.identify
 import com.bernaferrari.wifiweakspot.feature.lan.toDevice
@@ -25,14 +26,15 @@ enum class HistoryKind {
     Devices;
 
     /** Filter chip label, in the current language. */
-    val label: String
-        get() = when (this) {
-            Speed -> appStrings.common.routerCheck
-            Internet -> appStrings.history.kindInternetTests
-            Scan -> appStrings.history.kindScans
-            Tool -> appStrings.common.tools
-            Devices -> appStrings.common.devices
-        }
+    val label: String get() = label(appStrings)
+
+    fun label(strings: Strings): String = when (this) {
+        Speed -> strings.common.routerCheck
+        Internet -> strings.history.kindInternetTests
+        Scan -> strings.history.kindScans
+        Tool -> strings.common.tools
+        Devices -> strings.common.devices
+    }
 }
 
 /** A headline number in the detail sheet, such as 412 Mbps. */
@@ -70,14 +72,15 @@ fun buildHistory(
     scans: List<WifiScanResultEntity>,
     devices: List<LanDeviceEntity>,
     tools: List<ToolResultEntity>,
-    speedTests: List<SpeedTestResultEntity>
+    speedTests: List<SpeedTestResultEntity>,
+    strings: Strings = appStrings
 ): List<HistoryEntry> = buildList {
-    speedTests.forEach { add(speedEntry(it)) }
-    addAll(withoutRepeats(sessions(scans) { it.timestamp }.map(::scanEntry)))
+    speedTests.forEach { add(speedEntry(it, strings)) }
+    addAll(withoutRepeats(sessions(scans) { it.timestamp }.map { scanEntry(it, strings) }))
     devices.groupBy { it.networkKey }.values.forEach { networkDevices ->
-        sessions(networkDevices) { it.lastSeen }.forEach { add(devicesEntry(it)) }
+        sessions(networkDevices) { it.lastSeen }.forEach { add(devicesEntry(it, strings)) }
     }
-    tools.forEach { add(toolEntry(it)) }
+    tools.forEach { add(toolEntry(it, strings)) }
 }.sortedByDescending { it.timestamp }
 
 /** Scans repeat whenever Networks opens; within an hour, an unchanged neighbourhood shows once (newest). */
@@ -106,8 +109,8 @@ fun routerTests(speedTests: List<SpeedTestResultEntity>): List<RouterTestPoint> 
 }
 
 /** One plain sentence comparing the latest router test with the ones before it. */
-fun trendInsight(points: List<RouterTestPoint>): String {
-    val s = appStrings.history
+fun trendInsight(points: List<RouterTestPoint>, strings: Strings = appStrings): String {
+    val s = strings.history
     val latest = points.lastOrNull() ?: return ""
     val earlier = points.dropLast(1).mapNotNull { it.responseMs }.sorted()
     val now = latest.responseMs ?: return s.trendNoReply
@@ -146,10 +149,10 @@ internal val SpeedTestResultEntity.verdict: LinkVerdict
         return linkVerdict(latency)
     }
 
-private fun signalText(rssi: Int) = appStrings.history.signalFact(SignalQuality.of(rssi).label, rssi)
+private fun signalText(rssi: Int, strings: Strings) = strings.history.signalFact(SignalQuality.of(rssi).label(strings), rssi)
 
-private fun speedEntry(test: SpeedTestResultEntity): HistoryEntry {
-    val s = appStrings.history
+private fun speedEntry(test: SpeedTestResultEntity, strings: Strings): HistoryEntry {
+    val s = strings.history
     if (!test.isRouterTest) {
         return HistoryEntry(
             key = "speed-${test.id}",
@@ -174,39 +177,39 @@ private fun speedEntry(test: SpeedTestResultEntity): HistoryEntry {
         timestamp = test.timestamp,
         title = when {
             response != null -> s.routerTitle(response.fixed(0))
-            else -> com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.noReply
+            else -> strings.common.noReply
         },
-        summary = listOfNotNull(test.room, verdict.headline).joinToString(" · "),
+        summary = listOfNotNull(test.room, verdict.headline(strings)).joinToString(" · "),
         rssi = test.rssi,
         verdict = verdict,
         metrics = listOfNotNull(
-            response?.let { HistoryMetric(it.fixed(if (it < 10f) 1 else 0), "ms", com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.responseTime) },
+            response?.let { HistoryMetric(it.fixed(if (it < 10f) 1 else 0), "ms", strings.common.responseTime) },
             test.jitterMs.takeIf { response != null && it >= 0f }?.let { HistoryMetric("±" + it.fixed(1), "ms", s.metricVariation) },
             test.lossPercent?.let { HistoryMetric(it.fixed(0), "%", s.metricLost) }
         ),
         facts = listOfNotNull(
             test.room?.let { s.factRoom to it },
-            test.ssid?.let { com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.network to it },
-            com.bernaferrari.wifiweakspot.core.i18n.appStrings.domain.deviceKindRouter to router,
-            test.frequencyMhz?.let { s.factBand to bandLabel(it) },
-            test.rssi?.let { s.factSignal to signalText(it) },
+            test.ssid?.let { strings.common.network to it },
+            strings.domain.deviceKindRouter to router,
+            test.frequencyMhz?.let { s.factBand to bandLabel(it, strings) },
+            test.rssi?.let { s.factSignal to signalText(it, strings) },
         ),
-        note = verdict.explanation
+        note = verdict.explanation(strings)
     )
 }
 
-private fun scanEntry(rows: List<WifiScanResultEntity>): HistoryEntry {
-    val s = appStrings.history
+private fun scanEntry(rows: List<WifiScanResultEntity>, strings: Strings): HistoryEntry {
+    val s = strings.history
     // Newest reading of each access point in the session.
     val latest = rows.sortedByDescending { it.timestamp }.distinctBy { it.bssid }
-    val networks = latest.groupBy { it.ssid.ifBlank { com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.hiddenNetwork } }
+    val networks = latest.groupBy { it.ssid.ifBlank { strings.common.hiddenNetwork } }
         .map { (ssid, aps) ->
             val best = aps.maxBy { it.rssi }
             HistoryLine(
                 title = ssid,
                 supporting = listOfNotNull(
                     if (aps.size > 1) s.accessPoints(aps.size) else null,
-                    aps.map { bandLabel(it.frequency) }.distinct().sorted().joinToString(" + ")
+                    aps.map { bandLabel(it.frequency, strings) }.distinct().sorted().joinToString(" + ")
                 ).joinToString(" · "),
                 trailing = "${best.rssi} dBm",
                 rssi = best.rssi
@@ -214,7 +217,7 @@ private fun scanEntry(rows: List<WifiScanResultEntity>): HistoryEntry {
         }
         .sortedByDescending { it.rssi }
     val strongest = networks.first()
-    val bands = latest.groupingBy { bandLabel(it.frequency) }.eachCount()
+    val bands = latest.groupingBy { bandLabel(it.frequency, strings) }.eachCount()
     return HistoryEntry(
         key = "scan-${rows.maxOf { it.timestamp }}",
         kind = HistoryKind.Scan,
@@ -223,7 +226,7 @@ private fun scanEntry(rows: List<WifiScanResultEntity>): HistoryEntry {
         summary = s.strongestNetwork(strongest.title),
         rssi = strongest.rssi,
         metrics = buildList {
-            add(HistoryMetric("${networks.size}", "", com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.tabNetworks))
+            add(HistoryMetric("${networks.size}", "", strings.common.tabNetworks))
             listOf("2.4 GHz", "5 GHz", "6 GHz").forEach { band -> bands[band]?.let { add(HistoryMetric("$it", "", s.metricOnBand(band))) } }
         },
         facts = listOf(s.factAccessPoints to "${latest.size}"),
@@ -233,12 +236,12 @@ private fun scanEntry(rows: List<WifiScanResultEntity>): HistoryEntry {
     )
 }
 
-private fun devicesEntry(rows: List<LanDeviceEntity>): HistoryEntry {
-    val s = appStrings.history
+private fun devicesEntry(rows: List<LanDeviceEntity>, strings: Strings): HistoryEntry {
+    val s = strings.history
     // Named devices first, so the summary reads "MacBook, iPad, TV" rather than addresses.
     val named = rows.sortedWith(compareBy<LanDeviceEntity> { (it.customName ?: it.announcedName ?: it.hostname) == null }.thenBy { it.ipAddress.split('.').lastOrNull()?.toIntOrNull() ?: 0 })
     // The same friendly names as the Devices screen ("Living room TV", not "living-room-tv").
-    fun LanDeviceEntity.label() = toDevice().identify(null, null).name
+    fun LanDeviceEntity.label() = toDevice().identify(null, null, strings).name
     return HistoryEntry(
         key = "devices-${rows.first().networkKey}-${rows.maxOf { it.lastSeen }}",
         kind = HistoryKind.Devices,
@@ -246,10 +249,10 @@ private fun devicesEntry(rows: List<LanDeviceEntity>): HistoryEntry {
         title = s.devicesFound(rows.size),
         summary = s.listWithMore(named.take(3).joinToString(", ") { it.label() }, (rows.size - 3).coerceAtLeast(0)),
         metrics = listOf(
-            HistoryMetric("${rows.size}", "", com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.devices),
+            HistoryMetric("${rows.size}", "", strings.common.devices),
             HistoryMetric("${rows.count { it.isOnline }}", "", s.metricReplied)
         ),
-        linesTitle = com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.devices,
+        linesTitle = strings.common.devices,
         lines = named.map {
             HistoryLine(
                 title = it.label(),
@@ -262,13 +265,13 @@ private fun devicesEntry(rows: List<LanDeviceEntity>): HistoryEntry {
 
 private val ReplyTime = Regex("""time=([0-9.]+) ms""")
 
-private fun toolEntry(result: ToolResultEntity): HistoryEntry {
+private fun toolEntry(result: ToolResultEntity, strings: Strings): HistoryEntry {
     val key = "tool-${result.id}"
-    return toolDetails(result, key).copy(toolType = result.toolType)
+    return toolDetails(result, key, strings).copy(toolType = result.toolType)
 }
 
-private fun toolDetails(result: ToolResultEntity, key: String): HistoryEntry {
-    val s = appStrings.history
+private fun toolDetails(result: ToolResultEntity, key: String, strings: Strings): HistoryEntry {
+    val s = strings.history
     return when (result.toolType) {
         "PING" -> {
             val lines = result.resultJson.lines().filter { it.isNotBlank() }
@@ -279,11 +282,11 @@ private fun toolDetails(result: ToolResultEntity, key: String): HistoryEntry {
                 kind = HistoryKind.Tool,
                 timestamp = result.timestamp,
                 title = "Ping · ${result.target}",
-                summary = if (average != null) s.pingSummary(average.fixed(0), times.size, lines.size) else com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.noReply,
+                summary = if (average != null) s.pingSummary(average.fixed(0), times.size, lines.size) else strings.common.noReply,
                 metrics = listOfNotNull(
                     HistoryMetric("${times.size}/${lines.size}", "", s.metricReplies),
                     average?.let { HistoryMetric(it.fixed(1), "ms", s.metricAverage) },
-                    times.minOrNull()?.let { HistoryMetric(it.fixed(1), "ms", com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.fastest) }
+                    times.minOrNull()?.let { HistoryMetric(it.fixed(1), "ms", strings.common.fastest) }
                 ),
                 linesTitle = s.metricReplies,
                 lines = lines.mapIndexed { index, line ->
@@ -317,10 +320,10 @@ private fun toolDetails(result: ToolResultEntity, key: String): HistoryEntry {
                 timestamp = result.timestamp,
                 title = s.openPortsTitle(result.target),
                 summary = if (ports.isEmpty()) s.noCommonPortsOpen
-                else s.listWithMore(ports.take(3).joinToString(", ") { "${it.first} ${com.bernaferrari.wifiweakspot.feature.tools.serviceLabel(it.second)}" }, (ports.size - 3).coerceAtLeast(0)),
-                metrics = listOf(HistoryMetric("${ports.size}", "", com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.openPorts)),
-                linesTitle = com.bernaferrari.wifiweakspot.core.i18n.appStrings.common.openPorts.takeIf { ports.isNotEmpty() },
-                lines = ports.map { HistoryLine(com.bernaferrari.wifiweakspot.feature.tools.serviceLabel(it.second), trailing = "TCP ${it.first}") }
+                else s.listWithMore(ports.take(3).joinToString(", ") { "${it.first} ${com.bernaferrari.wifiweakspot.feature.tools.serviceLabel(it.second, strings.common.unknown)}" }, (ports.size - 3).coerceAtLeast(0)),
+                metrics = listOf(HistoryMetric("${ports.size}", "", strings.common.openPorts)),
+                linesTitle = strings.common.openPorts.takeIf { ports.isNotEmpty() },
+                lines = ports.map { HistoryLine(com.bernaferrari.wifiweakspot.feature.tools.serviceLabel(it.second, strings.common.unknown), trailing = "TCP ${it.first}") }
             )
         }
         else -> HistoryEntry(

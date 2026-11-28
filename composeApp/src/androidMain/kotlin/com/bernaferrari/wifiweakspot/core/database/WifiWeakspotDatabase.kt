@@ -12,9 +12,10 @@ import com.bernaferrari.wifiweakspot.core.database.entities.*
         SpeedTestResultEntity::class,
         SurveyProjectEntity::class,
         SurveyPointEntity::class,
-        BackupImportEntity::class
+        BackupImportEntity::class,
+        RoomReadingEntity::class
     ],
-    version = 7
+    version = 8
 )
 abstract class WifiWeakspotDatabase : RoomDatabase() {
     abstract fun dao(): WifiWeakspotDao
