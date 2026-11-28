@@ -19,15 +19,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.backup.LocalBackupDocumentPicker
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun BackupSettings(viewModel: BackupViewModel = koinViewModel()) {
     if (!viewModel.supported) return
-    val busy by viewModel.busy.collectAsState()
-    val message by viewModel.message.collectAsState()
-    val chooseDestination by viewModel.chooseDestination.collectAsState()
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val message by viewModel.message.collectAsStateWithLifecycle()
+    val chooseDestination by viewModel.chooseDestination.collectAsStateWithLifecycle()
     val picker = LocalBackupDocumentPicker.current(viewModel::exportTo, viewModel::restoreFrom)
     LaunchedEffect(chooseDestination) { if (chooseDestination) viewModel.launchExportPicker(picker.export) }
     var confirmRestore by rememberSaveable { mutableStateOf(false) }

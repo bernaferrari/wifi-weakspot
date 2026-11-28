@@ -15,17 +15,19 @@ import kotlinx.coroutines.flow.flowOn
 class AndroidRouterProbe : RouterProbe {
 
     override fun ping(host: String, count: Int, intervalSeconds: Double): Flow<PingEvent> = flow {
-        require(host.isNotBlank() && !host.startsWith("-"))
-        val binary = if (':' in host) "ping6" else "ping"
+        val cleanHost = host.trim().removeSurrounding("[", "]")
+        require(count in 1..100)
+        require(cleanHost.isNotBlank() && !cleanHost.startsWith("-"))
+        val binary = if (':' in cleanHost) "ping6" else "ping"
         val process = ProcessBuilder(
-            binary, "-n", "-c", "$count", "-i", "%.1f".format(java.util.Locale.US, intervalSeconds.coerceAtLeast(0.2)), "-W", "1", host
+            binary, "-n", "-c", "$count", "-i", "%.1f".format(java.util.Locale.US, intervalSeconds.coerceAtLeast(0.2)), "-W", "1", cleanHost
         ).redirectErrorStream(true).start()
         var sent = count
         var received = 0
         coroutineScope {
             // Destroy ping immediately on cancellation, even when readLine is blocked awaiting output.
             val cancellationGuard = launch(start = CoroutineStart.UNDISPATCHED) {
-                try { awaitCancellation() } finally { process.destroy() }
+                try { awaitCancellation() } finally { destroyProcess(process) }
             }
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
@@ -48,10 +50,15 @@ class AndroidRouterProbe : RouterProbe {
                 throw cancelled
             } finally {
                 cancellationGuard.cancel()
-                process.destroy()
+                destroyProcess(process)
             }
         }
     }.flowOn(Dispatchers.IO)
+
+    private fun destroyProcess(process: Process) {
+        process.destroy()
+        if (process.isAlive) process.destroyForcibly()
+    }
 
     private companion object {
         val TimeRegex = Regex("time=([\\d.]+)")

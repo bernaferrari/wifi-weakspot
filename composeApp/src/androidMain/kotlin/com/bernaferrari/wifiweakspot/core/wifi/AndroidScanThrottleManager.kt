@@ -9,6 +9,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,11 +117,14 @@ class AndroidScanThrottleManager(
                 val exhausted = mutex.withLock {
                     val now = System.currentTimeMillis()
                     pruneOldTimestampsInternal(now)
-                    val state = scanQuotaState(scanTimestamps, now, MAX_SCANS, WINDOW_MS)
+                    val setup = readSetupStatus()
+                    _setupStatus.value = setup
+                    val state = if (setup.isUnlimited) ThrottleState.Unlimited
+                        else scanQuotaState(scanTimestamps, now, MAX_SCANS, WINDOW_MS)
                     _throttleState.value = state
                     if (state !is ThrottleState.Exhausted) {
                         persistTimestamps()
-                        countdownJob = null
+                        if (countdownJob == currentCoroutineContext()[Job]) countdownJob = null
                     }
                     state is ThrottleState.Exhausted
                 }
@@ -137,7 +141,7 @@ class AndroidScanThrottleManager(
         val throttled = when {
             sdk < Build.VERSION_CODES.P -> false
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> runCatching {
-                (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).isScanThrottleEnabled
+                (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isScanThrottleEnabled ?: readThrottleSetting()
             }.getOrElse { readThrottleSetting() }
             else -> readThrottleSetting()
         }

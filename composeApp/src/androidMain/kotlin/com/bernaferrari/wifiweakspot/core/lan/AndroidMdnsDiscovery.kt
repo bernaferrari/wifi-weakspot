@@ -20,7 +20,7 @@ class AndroidMdnsDiscovery(private val context: Context) {
      * finishing), but never longer than [maxMs]. Slow sleepers get several chances to answer.
      */
     fun discover(minMs: Long = 3_000, maxMs: Long = 25_000, keepListening: () -> Boolean = { false }, isCancelled: () -> Boolean = { false }): List<Announcement> {
-        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return emptyList()
         val lock = wifi.createMulticastLock("wifiweakspot-mdns").apply { setReferenceCounted(false) }
         val records = Mdns.Records()
         runCatching {
@@ -67,11 +67,16 @@ class AndroidMdnsDiscovery(private val context: Context) {
         return records.announcements()
     }
 
-    private fun openSocket(): Pair<MulticastSocket, Boolean> = runCatching {
-        MulticastSocket(null).apply {
-            reuseAddress = true
-            bind(InetSocketAddress(Mdns.Port))
-            timeToLive = 255
-        } to true
-    }.getOrElse { MulticastSocket(0) to false }
+    private fun openSocket(): Pair<MulticastSocket, Boolean> {
+        val socket = MulticastSocket(null)
+        return try {
+            socket.reuseAddress = true
+            socket.bind(InetSocketAddress(Mdns.Port))
+            socket.timeToLive = 255
+            socket to true
+        } catch (_: Exception) {
+            runCatching { socket.close() }
+            MulticastSocket(0) to false
+        }
+    }
 }

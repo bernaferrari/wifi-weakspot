@@ -54,12 +54,11 @@ fun WifiWeakspotTheme(
     // the family; Settings shows the style row only for those.
     val wallpaperScheme = if (dynamicColor) platform.dynamicColorScheme(effectiveDark) else null
     val resolvedSeed = wallpaperScheme?.primary ?: Color(seedColorInt)
-    val styledScheme = rememberDynamicMaterialThemeState(
+    val colorScheme = wallpaperScheme ?: rememberDynamicMaterialThemeState(
         seedColor = Color(seedColorInt),
         isDark = effectiveDark,
         style = colorStyle.palette
     ).colorScheme
-    val colorScheme = wallpaperScheme ?: styledScheme
 
     CompositionLocalProvider(
         LocalThemeSettings provides ThemeSettings(

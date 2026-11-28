@@ -19,12 +19,13 @@ import kotlinx.coroutines.launch
 
 class AndroidPingClient : PingClient {
     override fun ping(host: String, count: Int, timeoutMs: Long): Flow<PingResult> = flow {
+        val cleanHost = host.trim().removeSurrounding("[", "]")
         val timeoutSec = (timeoutMs / 1000).coerceAtLeast(1)
-        val binary = if (host.contains(':')) "ping6" else "ping"
-        val command = listOf(binary, "-c", "1", "-W", "$timeoutSec", host)
+        val binary = if (cleanHost.contains(':')) "ping6" else "ping"
+        val command = listOf(binary, "-c", "1", "-W", "$timeoutSec", cleanHost)
 
         require(count in 1..100 && timeoutMs > 0)
-        require(host.isNotBlank() && !host.startsWith("-"))
+        require(cleanHost.isNotBlank() && !cleanHost.startsWith("-"))
         for (sequence in 1..count) {
             currentCoroutineContext().ensureActive()
             var process: Process? = null
@@ -36,34 +37,34 @@ class AndroidPingClient : PingClient {
                 coroutineScope {
                     // Destroy ping immediately on cancellation, even when waitFor is blocked.
                     val cancellationGuard = launch(start = CoroutineStart.UNDISPATCHED) {
-                        try { awaitCancellation() } finally { running.destroy() }
+                        try { awaitCancellation() } finally { destroyProcess(running) }
                     }
                     try {
                         val finished = running.waitFor(timeoutMs + 1_000L, TimeUnit.MILLISECONDS)
                         currentCoroutineContext().ensureActive()
                         if (!finished) {
-                            running.destroy()
-                            emit(failure(host, sequence, "Request timeout"))
+                            destroyProcess(running)
+                            emit(failure(cleanHost, sequence, "Request timeout"))
                             return@coroutineScope
                         }
                         val output = running.inputStream.bufferedReader().use { it.readText() }
                         val exitCode = running.exitValue()
                         if (exitCode == 0) {
-                            emit(parsePingReply(output, host, sequence))
+                            emit(parsePingReply(output, cleanHost, sequence))
                         } else {
-                            emit(failure(host, sequence, "Request timeout"))
+                            emit(failure(cleanHost, sequence, "Request timeout"))
                         }
                     } finally {
                         cancellationGuard.cancel()
-                        running.destroy()
+                        destroyProcess(running)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                emit(failure(host, sequence, "Ping failed"))
+                emit(failure(cleanHost, sequence, "Ping failed"))
             } finally {
-                process?.destroy()
+                destroyProcess(process)
             }
         }
     }.flowOn(Dispatchers.IO)
@@ -105,6 +106,11 @@ class AndroidPingClient : PingClient {
             maxRtt = rtts.maxOrNull() ?: 0f,
             jitter = jitter
         )
+    }
+
+    private fun destroyProcess(process: Process?) {
+        process?.destroy()
+        if (process?.isAlive == true) process.destroyForcibly()
     }
 
     private fun failure(host: String, sequence: Int, error: String) = PingResult(

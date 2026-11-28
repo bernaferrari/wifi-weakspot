@@ -3,47 +3,25 @@ package com.bernaferrari.wifiweakspot.feature.settings
 import com.bernaferrari.wifiweakspot.core.i18n.SettingsStrings
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,16 +32,26 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-
-/** A color choice for the app: the wallpaper's colors, or a seed the theme is built from. */
-data class PaletteOption(val name: String, val seed: Long?, val preview: List<Color>)
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
 
 /** Seed colors ordered warm to cool; the first is the app's own. */
 val SeedPalettes: List<Pair<(SettingsStrings) -> String, Long>> = listOf(
@@ -139,23 +127,30 @@ fun PaletteSwatch(
     val haptics = rememberWifiWeakspotHapticFeedback()
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
-    val bouncy = spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    val reduceMotion = LocalReduceMotion.current
+    val bouncy = if (reduceMotion) snap() else spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
     val corner by animateDpAsState(if (selected) size * 0.3f else size / 2, bouncy, label = "corner")
     // The bounce overshoots; widths never go below zero.
     val ring = animateDpAsState(if (selected) 3.dp else 0.dp, bouncy, label = "ring").value.coerceAtLeast(0.dp)
     val rotation by animateFloatAsState(
         if (selected) 0f else 45f,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        if (reduceMotion) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
         label = "rotation"
     )
-    val ringColor by animateColorAsState(if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent, label = "ringColor")
-    val stops = if (colors.size == 1) colors + colors else colors
+    val ringColor by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
+        animationSpec = if (reduceMotion) snap() else spring(),
+        label = "ringColor"
+    )
+    val stops = remember(colors) { if (colors.size == 1) colors + colors else colors }
     val angle = -rotation * PI.toFloat() / 180f
-    val brush = object : ShaderBrush() {
-        override fun createShader(size: Size): Shader {
-            val half = Offset(size.width * cos(angle) - size.height * sin(angle), size.width * sin(angle) + size.height * cos(angle)) / 2f
-            val center = Offset(size.width / 2, size.height / 2)
-            return LinearGradientShader(from = center - half, to = center + half, colors = stops)
+    val brush = remember(stops, angle) {
+        object : ShaderBrush() {
+            override fun createShader(size: Size): Shader {
+                val half = Offset(size.width * cos(angle) - size.height * sin(angle), size.width * sin(angle) + size.height * cos(angle)) / 2f
+                val center = Offset(size.width / 2, size.height / 2)
+                return LinearGradientShader(from = center - half, to = center + half, colors = stops)
+            }
         }
     }
     val outer = RoundedCornerShape(corner.coerceAtLeast(0.dp))

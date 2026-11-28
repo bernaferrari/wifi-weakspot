@@ -3,52 +3,42 @@
 package com.bernaferrari.wifiweakspot.feature.settings
 
 import com.bernaferrari.wifiweakspot.core.platform.LocalAppVersion
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.bernaferrari.wifiweakspot.core.designsystem.exceptBottom
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectableGroup
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.animation.Crossfade
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.Spring
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 
 import com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotAlpha
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
 import org.koin.compose.koinInject
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.bernaferrari.wifiweakspot.core.designsystem.exceptBottom
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -257,6 +247,7 @@ private fun SegmentedGroup(content: @Composable () -> Unit) {
     val outer = with(density) { 24.dp.toPx() }
     val inner = with(density) { 6.dp.toPx() }
     var segments by remember { mutableStateOf(emptyList<androidx.compose.ui.geometry.Rect>()) }
+    val path = remember { androidx.compose.ui.graphics.Path() }
     androidx.compose.ui.layout.Layout(
         content = content,
         modifier = Modifier
@@ -266,9 +257,8 @@ private fun SegmentedGroup(content: @Composable () -> Unit) {
                 segments.forEachIndexed { index, rect ->
                     val top = androidx.compose.ui.geometry.CornerRadius(if (index == 0) outer else inner)
                     val bottom = androidx.compose.ui.geometry.CornerRadius(if (index == segments.lastIndex) outer else inner)
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        addRoundRect(androidx.compose.ui.geometry.RoundRect(rect, top, top, bottom, bottom))
-                    }
+                    path.rewind()
+                    path.addRoundRect(androidx.compose.ui.geometry.RoundRect(rect, top, top, bottom, bottom))
                     drawPath(path, color)
                 }
             }

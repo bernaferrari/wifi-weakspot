@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.MeetingRoom
@@ -51,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.designsystem.component.ShapeIcon
 import com.bernaferrari.wifiweakspot.core.designsystem.component.SignalMorphBlob
 import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
@@ -132,7 +130,10 @@ private fun WelcomePage() {
     val reduceMotion = LocalReduceMotion.current
     var quality by remember { mutableStateOf(if (reduceMotion) SignalQuality.Excellent else SignalQuality.DeadZone) }
     LaunchedEffect(reduceMotion) {
-        if (reduceMotion) return@LaunchedEffect
+        if (reduceMotion) {
+            quality = SignalQuality.Excellent
+            return@LaunchedEffect
+        }
         val cycle = SignalQuality.entries.reversed()
         var i = 0
         while (true) {

@@ -41,6 +41,7 @@ class LanDeviceDetailViewModel(
     private var loadedConnection: NetworkStatus? = null
     private var loadJob: Job? = null
     private var targetIp: String? = null
+    private var renaming = false
 
     init {
         viewModelScope.launch {
@@ -84,9 +85,11 @@ class LanDeviceDetailViewModel(
     }
 
     fun rename(name: String) {
+        if (renaming) return
         val device = _device.value ?: return
         val connection = loadedConnection ?: return
         val key = lanNetworkKey(connection) ?: return
+        renaming = true
         viewModelScope.launch {
             try {
                 if (!sameLanConnection(connection, networkStatusRepository.getCurrentNetworkStatus().first())) {
@@ -96,11 +99,14 @@ class LanDeviceDetailViewModel(
                 } else {
                     val customName = name.trim().takeIf { it.isNotEmpty() }
                     dao.renameLanDevice(device.ipAddress, key, customName)
-                    _device.value = device.copy(customName = customName)
+                    if (_device.value?.ipAddress == device.ipAddress && loadedConnection == connection) {
+                        _device.value = device.copy(customName = customName)
+                    }
                     _error.value = null
                 }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _error.value = LanDeviceDetailError.CouldNotSave }
+            finally { renaming = false }
         }
     }
 }

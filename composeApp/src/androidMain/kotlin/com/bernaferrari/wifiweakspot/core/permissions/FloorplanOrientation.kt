@@ -41,15 +41,18 @@ internal fun storeUpright(file: File, mimeType: String?) {
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 1280) sample *= 2
     val stored = BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
         ?: return
-    val upright = Bitmap.createBitmap(
-        stored, 0, 0, stored.width, stored.height, Matrix().apply { postRotate(degrees.toFloat()) }, true
-    )
-    if (upright !== stored) stored.recycle()
     try {
-        file.outputStream().use { output ->
-            check(upright.compress(Bitmap.CompressFormat.JPEG, 92, output)) { "Image could not be saved" }
+        val upright = Bitmap.createBitmap(
+            stored, 0, 0, stored.width, stored.height, Matrix().apply { postRotate(degrees.toFloat()) }, true
+        )
+        try {
+            file.outputStream().use { output ->
+                check(upright.compress(Bitmap.CompressFormat.JPEG, 92, output)) { "Image could not be saved" }
+            }
+        } finally {
+            upright.recycle()
         }
     } finally {
-        upright.recycle()
+        if (!stored.isRecycled) stored.recycle()
     }
 }

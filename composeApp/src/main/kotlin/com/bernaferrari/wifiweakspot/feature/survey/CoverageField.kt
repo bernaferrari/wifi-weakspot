@@ -119,14 +119,15 @@ internal fun signalGradient(colors: Map<SignalQuality, Color>): (Float) -> Color
         -61f to colors.getValue(SignalQuality.Good),
         -50f to colors.getValue(SignalQuality.Excellent)
     )
+    val hctStops = stops.map { (rssi, color) -> rssi to color.toHct() }
     return { rssi ->
         when {
             rssi <= stops.first().first -> stops.first().second
             rssi >= stops.last().first -> stops.last().second
             else -> {
-                val upper = stops.indexOfFirst { it.first >= rssi }
-                val (a, ca) = stops[upper - 1]
-                val (b, cb) = stops[upper]
+                val upper = hctStops.indexOfFirst { it.first >= rssi }
+                val (a, ca) = hctStops[upper - 1]
+                val (b, cb) = hctStops[upper]
                 hueLerp(ca, cb, (rssi - a) / (b - a))
             }
         }
@@ -137,9 +138,7 @@ internal fun signalGradient(colors: Map<SignalQuality, Color>): (Float) -> Color
  * Blends around the hue circle (HCT, a perceptual space like OKLCH) rather than straight across
  * it, so teal to amber passes through lime instead of a muddy grey.
  */
-private fun hueLerp(from: Color, to: Color, t: Float): Color {
-    val a = from.toHct()
-    val b = to.toHct()
+private fun hueLerp(a: Hct, b: Hct, t: Float): Color {
     var delta = b.hue - a.hue
     if (delta > 180) delta -= 360
     if (delta < -180) delta += 360

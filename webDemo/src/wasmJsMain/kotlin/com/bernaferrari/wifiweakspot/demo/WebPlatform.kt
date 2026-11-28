@@ -39,7 +39,7 @@ class WebPlatformTheme : PlatformTheme {
     override fun systemReducedMotion(): Boolean = remember { prefersReducedMotion() }
 }
 
-fun copyText(text: String): Unit = js("{ navigator.clipboard && navigator.clipboard.writeText(text); }")
+fun copyText(text: String): Unit = js("{ navigator.clipboard && navigator.clipboard.writeText(text).catch(function(){}); }")
 private fun logMessage(text: String): Unit = js("console.info(text)")
 internal fun openTab(url: String): Unit = js("{ window.open(url, '_blank', 'noopener'); }")
 private fun prefersReducedMotion(): Boolean = js("window.matchMedia('(prefers-reduced-motion: reduce)').matches")

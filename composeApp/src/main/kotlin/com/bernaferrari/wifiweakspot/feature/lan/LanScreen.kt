@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.mutableStateOf
@@ -85,10 +84,12 @@ fun LanScreen(
         devices.map { ShownDevice(it, it.identify(gateway, phoneIp, currentStrings)) }
             .sortedWith(compareBy<ShownDevice> { it.identity.kind.ordinal }.thenBy { it.identity.kind == DeviceKind.Unknown }.thenBy { it.identity.name.lowercase() })
     }
-    val home = shown.filter { it.identity.kind == DeviceKind.Router || it.identity.kind == DeviceKind.ThisPhone }
-    // Devices that answered but shared nothing about themselves fold away under one row.
-    val quiet = shown.filter { it.identity.kind == DeviceKind.Unknown && it.device.customName == null && it.device.announcedName == null && it.device.hostname == null && it.device.vendor == null }
-    val others = shown - home.toSet() - quiet.toSet()
+    val (home, quiet, others) = remember(shown) {
+        val homeDevices = shown.filter { it.identity.kind == DeviceKind.Router || it.identity.kind == DeviceKind.ThisPhone }
+        // Devices that answered but shared nothing about themselves fold away under one row.
+        val quietDevices = shown.filter { it.identity.kind == DeviceKind.Unknown && it.device.customName == null && it.device.announcedName == null && it.device.hostname == null && it.device.vendor == null }
+        Triple(homeDevices, quietDevices, shown - homeDevices.toSet() - quietDevices.toSet())
+    }
     var showQuiet by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(

@@ -154,8 +154,9 @@ fun ShapeIcon(
     size: Dp = 48.dp,
     iconSize: Dp = size * 0.5f
 ) {
+    val clipShape = shape.toShape()
     Box(
-        modifier.size(size).clip(shape.toShape()).background(containerColor),
+        modifier.size(size).clip(clipShape).background(containerColor),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(iconSize))
@@ -170,6 +171,7 @@ fun SignalSparkline(
     modifier: Modifier = Modifier,
     strokeWidth: Dp = 4.dp
 ) {
+    val path = remember { Path() }
     Canvas(modifier) {
         if (values.size < 2) return@Canvas
         val stroke = strokeWidth.toPx()
@@ -179,7 +181,8 @@ fun SignalSparkline(
             index * step,
             stroke / 2 + usableHeight * (1f - SignalQuality.fraction(values[index]))
         )
-        val path = Path().apply {
+        path.rewind()
+        path.apply {
             val first = point(0)
             moveTo(first.x, first.y)
             for (i in 1 until values.size) {

@@ -106,7 +106,7 @@ class LinkTestViewModel(
                             rtts += event.rttMs
                             // The running median settles instead of flickering with every odd reply.
                             val sorted = rtts.sorted()
-                            _state.value = LinkTestState.Pinging(event.sequence.toFloat() / PING_COUNT, sorted[sorted.size / 2])
+                            _state.value = LinkTestState.Pinging((event.sequence.toFloat() / PING_COUNT).coerceIn(0f, 1f), sorted[sorted.size / 2])
                         }
                         is PingEvent.Finished -> sent = event.sent.coerceAtLeast(1)
                     }

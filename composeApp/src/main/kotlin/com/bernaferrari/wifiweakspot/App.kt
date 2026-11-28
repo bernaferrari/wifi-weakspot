@@ -9,34 +9,20 @@ import com.bernaferrari.wifiweakspot.navigation.WifiWeakspotNavigationSuite
 import com.bernaferrari.wifiweakspot.navigation.fadeThrough
 import com.bernaferrari.wifiweakspot.navigation.wideFade
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.background
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.bernaferrari.wifiweakspot.feature.tools.ToolType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
-import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotAlpha
-import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotTheme
-import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
 import com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
-import com.bernaferrari.wifiweakspot.core.permissions.PermissionStatus
 import com.bernaferrari.wifiweakspot.feature.analyze.AnalyzeScreen
 import com.bernaferrari.wifiweakspot.feature.analyze.ChartExpansionLayout
 import com.bernaferrari.wifiweakspot.feature.history.HistoryScreen
@@ -52,9 +38,11 @@ import com.bernaferrari.wifiweakspot.feature.linktest.InternetSpeedScreen
 import com.bernaferrari.wifiweakspot.feature.survey.SurveyScreen
 import com.bernaferrari.wifiweakspot.feature.tools.ToolsScreen
 import org.koin.compose.koinInject
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
 fun App(locale: androidx.compose.ui.text.intl.Locale = LocalLocale.current) {

@@ -28,9 +28,14 @@ fun AndroidApp() {
     val context = LocalContext.current
     val version = remember(context) {
         @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
     }
-    val locale = androidx.compose.ui.text.intl.Locale(configuration.locales[0].toLanguageTag())
+    val localeTag = configuration.locales.takeUnless { it.isEmpty }?.get(0)?.toLanguageTag()
+    val locale = if (localeTag != null) {
+        androidx.compose.ui.text.intl.Locale(localeTag)
+    } else {
+        androidx.compose.ui.platform.LocalLocale.current
+    }
     CompositionLocalProvider(
         LocalAppVersion provides version,
         com.bernaferrari.wifiweakspot.core.backup.LocalBackupDocumentPicker provides { onExport, onRestore ->
@@ -69,11 +74,11 @@ private fun AndroidWebPage(url: String, modifier: Modifier) {
                 loadUrl(url)
             }
         },
-        onRelease = { it.destroy() },
+        onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
         modifier = modifier
     )
 }
 
 private fun isSpeedTestPage(uri: Uri): Boolean =
     uri.scheme == "https" && uri.userInfo == null && (uri.port == -1 || uri.port == 443) &&
-        (uri.host == "fast.com" || uri.host == "www.fast.com")
+        uri.host?.lowercase() in setOf("fast.com", "www.fast.com")

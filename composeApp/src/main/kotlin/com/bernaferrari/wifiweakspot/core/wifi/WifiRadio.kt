@@ -112,14 +112,15 @@ fun estimateDistanceMeters(rssi: Int, frequencyMhz: Int): Double {
 }
 
 fun formatDistance(meters: Double): String {
-    if (meters >= 10.0) return "~${meters.toInt()} m"
-    val tenths = kotlin.math.round(meters * 10).toInt()
+    val safe = meters.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    if (safe >= 9.95) return "~${kotlin.math.round(safe).toInt()} m"
+    val tenths = kotlin.math.round(safe * 10).toInt()
     return "~${tenths / 10}.${tenths % 10} m"
 }
 
 fun isNetworkSecured(capabilities: String): Boolean {
     val caps = capabilities.uppercase()
-    return caps.contains("WPA") || caps.contains("WEP") || caps.contains("SAE") || caps.contains("EAP")
+    return caps.contains("WPA") || caps.contains("WEP") || caps.contains("SAE") || caps.contains("EAP") || caps.contains("OWE")
 }
 
 fun securityLabel(capabilities: String): String {
@@ -128,6 +129,8 @@ fun securityLabel(capabilities: String): String {
         caps.contains("WPA3") || caps.contains("SAE") -> "WPA3"
         caps.contains("WPA2") || caps.contains("RSN") -> "WPA2"
         caps.contains("WPA") -> "WPA"
+        caps.contains("EAP") -> "Enterprise"
+        caps.contains("OWE") -> "OWE"
         caps.contains("WEP") -> "WEP"
         caps.isBlank() -> ""
         else -> "Open"

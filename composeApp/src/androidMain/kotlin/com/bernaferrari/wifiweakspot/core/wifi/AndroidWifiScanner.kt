@@ -34,7 +34,7 @@ class AndroidWifiScanner(
     private val onScanAccepted: () -> Unit
 ) : WifiScanner {
 
-    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
 
     private val _isScanning = MutableStateFlow(false)
     override val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -76,14 +76,16 @@ class AndroidWifiScanner(
     }
 
     init {
-        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            context.registerReceiver(receiver, filter)
-        }
-        if (hasWifiPermission()) {
-            _scanResults.value = readCurrentResults()
+        if (wifiManager != null) {
+            val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                context.registerReceiver(receiver, filter)
+            }
+            if (hasWifiPermission()) {
+                _scanResults.value = readCurrentResults()
+            }
         }
     }
 
@@ -177,8 +179,11 @@ class AndroidWifiScanner(
     }
 
     private fun readCurrentResults(): List<WifiNetwork> {
+        val manager = wifiManager ?: return emptyList()
         return try {
-            distinctAccessPoints(wifiManager.scanResults.map { it.toWifiNetwork() })
+            val nowEpochMillis = System.currentTimeMillis()
+            val elapsedMicros = SystemClock.elapsedRealtimeNanos() / 1_000
+            distinctAccessPoints(manager.scanResults.map { it.toWifiNetwork(nowEpochMillis, elapsedMicros) })
         } catch (_: SecurityException) {
             emptyList()
         } catch (_: IllegalStateException) {
@@ -186,35 +191,35 @@ class AndroidWifiScanner(
         }
     }
 
-    private fun ScanResult.toWifiNetwork(): WifiNetwork {
+    private fun ScanResult.toWifiNetwork(nowEpochMillis: Long, elapsedMicros: Long): WifiNetwork {
         val ssidString = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            wifiSsid?.toString()?.trim('"') ?: ""
+            wifiSsid?.toString()?.removeSurrounding("\"") ?: ""
         } else {
             getSsidLegacy()
         }
-        val elapsedMicros = SystemClock.elapsedRealtimeNanos() / 1_000
+        val caps = capabilities.orEmpty()
         return WifiNetwork(
             ssid = ssidString,
-            bssid = BSSID,
+            bssid = BSSID.orEmpty(),
             rssi = level,
             frequency = frequency,
             channelWidth = channelWidthMhz(channelWidth),
-            security = securityLabel(capabilities),
-            capabilities = capabilities,
+            security = securityLabel(caps),
+            capabilities = caps,
             centerFreq0 = centerFreq0,
             centerFreq1 = centerFreq1,
             is80Plus80 = channelWidth == ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ,
             observedElapsedRealtimeMicros = timestamp,
             timestamp = scanTimestampToEpochMillis(
                 scanTimestampMicros = timestamp,
-                nowEpochMillis = System.currentTimeMillis(),
+                nowEpochMillis = nowEpochMillis,
                 elapsedRealtimeMicros = elapsedMicros
             )
         )
     }
 
     @Suppress("DEPRECATION")
-    private fun platformStartScan(): Boolean = wifiManager.startScan()
+    private fun platformStartScan(): Boolean = wifiManager?.startScan() == true
 
     @Suppress("DEPRECATION")
     private fun ScanResult.getSsidLegacy(): String = SSID ?: ""

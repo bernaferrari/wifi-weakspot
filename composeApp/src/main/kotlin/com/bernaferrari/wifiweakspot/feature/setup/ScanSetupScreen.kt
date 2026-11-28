@@ -31,15 +31,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -105,7 +102,6 @@ fun ScanSetupScreen(
     val platform: com.bernaferrari.wifiweakspot.core.platform.PlatformActions = org.koin.compose.koinInject()
     val haptics = rememberWifiWeakspotHapticFeedback()
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showAdb by remember { mutableStateOf(false) }
     val root: RootAccess = koinInject()
@@ -122,7 +118,6 @@ fun ScanSetupScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(strings.common.fasterScans) },
@@ -224,10 +219,14 @@ fun ScanSetupScreen(
                                 rootState = rootState,
                                 working = rootWorking,
                                 onUseRoot = {
+                                    if (rootWorking) return@RootCard
                                     rootWorking = true
                                     scope.launch {
-                                        if (root.enable()) haptics.success() else haptics.error()
-                                        rootWorking = false
+                                        try {
+                                            if (root.enable()) haptics.success() else haptics.error()
+                                        } finally {
+                                            rootWorking = false
+                                        }
                                     }
                                 },
                                 onStopRoot = { root.disable() }
@@ -257,10 +256,8 @@ private fun StatusHero(status: ScanSetupStatus) {
     val survey = strings.survey
     val (title, body) = when {
         status.rootScanning -> survey.unlimitedWithRootTitle to survey.rootScanningBody
-        good && !status.throttlingApplies -> survey.unlimitedOnTitle to survey.unlimitedOnBody
         good -> survey.unlimitedOnTitle to survey.unlimitedOnBody
         !status.canDisableThrottling -> survey.scansLimitedTitle to survey.scansLimitedAndroid9Body
-        status.developerOptionsEnabled -> survey.scansLimitedTitle to surveyCatalog.settings.fasterScansThrottled
         else -> survey.scansLimitedTitle to surveyCatalog.settings.fasterScansThrottled
     }
     Card(
@@ -384,12 +381,12 @@ private fun RootCard(
 @Composable
 private fun highlighted(text: String): androidx.compose.ui.text.AnnotatedString {
     val accent = MaterialTheme.colorScheme.primary
-    return androidx.compose.ui.text.buildAnnotatedString {
+    return remember(text, accent) { androidx.compose.ui.text.buildAnnotatedString {
         text.split("**").forEachIndexed { index, part ->
             if (index % 2 == 1) withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = accent)) { append(part) }
             else append(part)
         }
-    }
+    } }
 }
 
 /**

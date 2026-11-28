@@ -28,7 +28,12 @@ class AndroidPermissionGate(
         val wifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             check(Manifest.permission.ACCESS_FINE_LOCATION)
         } else {
-            check(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (check(Manifest.permission.ACCESS_FINE_LOCATION) == PermissionStatus.GRANTED ||
+                check(Manifest.permission.ACCESS_COARSE_LOCATION) == PermissionStatus.GRANTED) {
+                PermissionStatus.GRANTED
+            } else {
+                PermissionStatus.DENIED
+            }
         }
 
         _state.value = PermissionState(
@@ -57,6 +62,6 @@ class AndroidPermissionGate(
             data = Uri.fromParts("package", context.packageName, null)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        context.startActivity(intent)
+        runCatching { context.startActivity(intent) }
     }
 }

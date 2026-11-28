@@ -52,7 +52,7 @@ enum class LinkVerdict {
 
 /** Judges local router replies only. There is no receiver-backed throughput measurement. */
 fun linkVerdict(latency: RouterLatency): LinkVerdict = when {
-    latency.samples == 0 || latency.lossPercent >= 10f || latency.medianMs > 100f -> LinkVerdict.Unreliable
+    latency.samples == 0 || !latency.medianMs.isFinite() || latency.lossPercent >= 10f || latency.medianMs > 100f -> LinkVerdict.Unreliable
     latency.lossPercent >= 3f || latency.medianMs > 30f || latency.jitterMs > 25f -> LinkVerdict.Slow
     latency.lossPercent > 0f || latency.medianMs > 10f || latency.jitterMs > 8f -> LinkVerdict.Good
     else -> LinkVerdict.Great

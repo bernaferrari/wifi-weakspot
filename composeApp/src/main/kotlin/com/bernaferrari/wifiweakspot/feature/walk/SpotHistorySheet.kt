@@ -20,7 +20,6 @@ import com.bernaferrari.wifiweakspot.core.designsystem.component.WifiBadge
 import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.rooms.RoomReading
 import com.bernaferrari.wifiweakspot.core.util.relativeTime
-import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
 import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
 
 /** One saved room: how it is now, how it changed, and the checks before. Newest reading first. */
@@ -33,7 +32,7 @@ fun SpotHistorySheet(
     onRemove: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val current = readings.first()
+    val current = readings.firstOrNull() ?: return
     val previous = readings.getOrNull(1)
     val scheme = MaterialTheme.colorScheme
     ModalBottomSheet(

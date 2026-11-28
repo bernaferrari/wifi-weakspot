@@ -3,7 +3,14 @@ package com.bernaferrari.wifiweakspot.core.root
 import android.content.Context
 import android.os.Build
 import androidx.core.content.edit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,16 +61,37 @@ class AndroidRootAccess(context: Context) : RootAccess {
         }
     }
 
-    private fun run(command: String, timeoutSeconds: Long): String? = runCatching {
-        val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-        try {
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) return null
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            output.takeIf { process.exitValue() == 0 }
-        } finally {
-            process.destroy()
+    private suspend fun run(command: String, timeoutSeconds: Long): String? {
+        val process = try {
+            ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
+        } catch (_: Exception) {
+            return null
         }
-    }.getOrNull()
+        return coroutineScope {
+            val cancellationGuard = launch(start = CoroutineStart.UNDISPATCHED) {
+                try { awaitCancellation() } finally { destroyProcess(process) }
+            }
+            try {
+                if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) return@coroutineScope null
+                currentCoroutineContext().ensureActive()
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                output.takeIf { process.exitValue() == 0 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                currentCoroutineContext().ensureActive()
+                null
+            } finally {
+                cancellationGuard.cancel()
+                destroyProcess(process)
+            }
+        }
+    }
+
+    private fun destroyProcess(process: Process) {
+        process.destroy()
+        if (process.isAlive) process.destroyForcibly()
+    }
 
     private fun isSuInstalled(): Boolean =
         SuPaths.any { File(it).exists() } ||

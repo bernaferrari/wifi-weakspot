@@ -61,14 +61,19 @@ class AndroidNetworkStatusRepository(
     private val context: Context
 ) : NetworkStatusRepository {
 
-    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-    private val connectivityManager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+    private val connectivityManagerService = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val activeIntervals = MutableStateFlow<Map<Long, Long>>(emptyMap())
     private val nextSubscriberId = AtomicLong(0)
     private val refreshCadence = RefreshCadenceRegistry(activeIntervals)
 
     private val sharedStatus: SharedFlow<NetworkStatus> = callbackFlow {
+        val connectivityManager = connectivityManagerService ?: run {
+            trySend(NetworkStatus.Disconnected)
+            awaitClose()
+            return@callbackFlow
+        }
         val networkRequest = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .build()
@@ -90,7 +95,7 @@ class AndroidNetworkStatusRepository(
                 capabilities.transportInfo as? WifiInfo
             } else {
                 @Suppress("DEPRECATION")
-                runCatching { wifiManager.connectionInfo }.getOrNull()
+                wifiManager?.let { manager -> runCatching { manager.connectionInfo }.getOrNull() }
             }
             tracker.capabilities(network, info,
                 capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
@@ -186,14 +191,15 @@ class AndroidNetworkStatusRepository(
             !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
 
     private fun findPhysicalWifi(): Pair<Network, NetworkCapabilities>? {
-        val defaultNetwork = connectivityManager.activeNetwork
+        val manager = connectivityManagerService ?: return null
+        val defaultNetwork = manager.activeNetwork
         val candidates = buildList {
             if (defaultNetwork != null) add(defaultNetwork)
             @Suppress("DEPRECATION")
-            addAll(connectivityManager.allNetworks.filter { it != defaultNetwork })
+            addAll(manager.allNetworks.filter { it != defaultNetwork })
         }
         return candidates.firstNotNullOfOrNull { network ->
-            connectivityManager.getNetworkCapabilities(network)?.takeIf(::isPhysicalWifi)
+            manager.getNetworkCapabilities(network)?.takeIf(::isPhysicalWifi)
                 ?.let { network to it }
         }
     }
@@ -203,7 +209,7 @@ class AndroidNetworkStatusRepository(
             capabilities.transportInfo as? WifiInfo
         } else null
         @Suppress("DEPRECATION")
-        val primary = runCatching { wifiManager.connectionInfo }.getOrNull()
+        val primary = wifiManager?.let { manager -> runCatching { manager.connectionInfo }.getOrNull() }
         if (primary == null) return perNetwork
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return primary
         val bssid = (perNetwork?.bssid?.takeUnless { it == "02:00:00:00:00:00" || it.isBlank() }
@@ -227,7 +233,7 @@ class AndroidNetworkStatusRepository(
     private fun mapWifiInfo(info: WifiInfo?, link: LinkProperties?, validated: Boolean = false, sampledAtMillis: Long = 0): NetworkStatus {
         if (info == null) return NetworkStatus.Disconnected
 
-        val ssidRaw = info.ssid?.trim('"')
+        val ssidRaw = info.ssid?.removeSurrounding("\"")
         val hasValidSsid = ssidRaw != null && ssidRaw != "<unknown ssid>" && ssidRaw.isNotBlank()
 
         val ipv4 = link?.linkAddresses

@@ -27,4 +27,10 @@ class LinkQualityTest {
         assertEquals(LinkVerdict.Slow, linkVerdict(fast.copy(lossPercent = 4f)))
         assertEquals(LinkVerdict.Unreliable, linkVerdict(fast.copy(medianMs = 150f)))
     }
+
+    @Test
+    fun nanMedianIsUnreliable() {
+        val latency = RouterLatency(medianMs = Float.NaN, jitterMs = 1f, lossPercent = 0f, samples = 1)
+        assertEquals(LinkVerdict.Unreliable, linkVerdict(latency))
+    }
 }

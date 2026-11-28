@@ -37,7 +37,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
-import com.bernaferrari.wifiweakspot.core.designsystem.component.SignalMorphBlob
 import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.util.relativeTime
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
@@ -97,7 +96,11 @@ fun WifiDetailScreen(
 
         Card(shape = WifiWeakspotShapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(vertical = 8.dp)) {
-                Fact(s.factChannel, "${frequencyToChannel(network.frequency)} · ${bandLabel(network.frequency, strings)}")
+                Fact(
+                    s.factChannel,
+                    frequencyToChannel(network.frequency).takeIf { it != 0 }?.let { "$it · ${bandLabel(network.frequency, strings)}" }
+                        ?: if (network.frequency > 0) bandLabel(network.frequency, strings) else s.notAvailable
+                )
                 Fact(s.factWidth, when {
                     network.channelWidth <= 0 -> s.notAvailable
                     network.is80Plus80 -> "80 + 80 MHz"

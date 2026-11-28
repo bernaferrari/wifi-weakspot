@@ -45,7 +45,6 @@ class AnalyzeViewModel(
                 history = history,
                 throttleState = throttle
             )
-            isScanning -> AnalyzeUiState.Loading
             else -> AnalyzeUiState.Empty(throttleState = throttle)
         }
     }.stateIn(

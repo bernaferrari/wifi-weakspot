@@ -80,17 +80,15 @@ object CongestionAnalyzer {
             var overlapScore = 0.0
             var overlappingRadios = 0
             radios.forEach { net ->
-                if (net.rssi in -99..-1) {
-                    val sharedMhz = occupiedFrequencySegments(net).sumOf { segment ->
-                        (minOf(segment.upperMhz, centerFreq + 10.0) -
-                            maxOf(segment.lowerMhz, centerFreq - 10.0)).coerceAtLeast(0.0)
-                    }.coerceAtMost(20.0)
-                    if (sharedMhz > 0.0) {
-                        overlappingRadios++
-                        // A relative scan heuristic, not measured airtime or RF power.
-                        // Partial overlap contributes proportionally instead of a binary hit.
-                        overlapScore += (net.rssi + 100).toDouble().pow(2) * sharedMhz / 20.0
-                    }
+                val sharedMhz = occupiedFrequencySegments(net).sumOf { segment ->
+                    (minOf(segment.upperMhz, centerFreq + 10.0) -
+                        maxOf(segment.lowerMhz, centerFreq - 10.0)).coerceAtLeast(0.0)
+                }.coerceAtMost(20.0)
+                if (sharedMhz > 0.0) {
+                    overlappingRadios++
+                    // A relative scan heuristic, not measured airtime or RF power.
+                    // Partial overlap contributes proportionally instead of a binary hit.
+                    overlapScore += (net.rssi + 100).toDouble().pow(2) * sharedMhz / 20.0
                 }
             }
             ChannelScore(channel, centerFreq, overlapScore, overlappingRadios = overlappingRadios)
@@ -101,7 +99,7 @@ object CongestionAnalyzer {
         // 5/6 GHz availability depends on country, DFS and router support. Do not
         // invent support from an empty scan or assume every plotted channel is usable.
         val hasBandObservations = radios.any { net ->
-            net.rssi in -99..-1 && when (band) {
+            when (band) {
                 FrequencyBand.BAND_2_4 -> net.frequency in 2400..2500
                 FrequencyBand.BAND_5 -> net.frequency in 5000..5924
                 FrequencyBand.BAND_6 -> net.frequency in 5925..7125

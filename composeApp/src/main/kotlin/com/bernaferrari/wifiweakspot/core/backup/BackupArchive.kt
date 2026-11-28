@@ -6,6 +6,9 @@ import com.bernaferrari.wifiweakspot.core.rooms.RoomReading
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+private val ArchiveIdRegex = Regex("[a-zA-Z0-9-]{16,64}")
+private val ImageEntryRegex = Regex("images/[0-9]+\\.bin")
+
 /** Portable, versioned data. Never serialize device paths or database primary keys. */
 @Serializable
 data class BackupArchive(
@@ -62,7 +65,7 @@ internal val backupJson = Json { encodeDefaults = true; ignoreUnknownKeys = true
 /** Validate before creating any database rows or app-owned files. */
 internal fun BackupArchive.validate() {
     require(format == "wifiweakspot-backup" && version == 1) { "Unsupported backup format" }
-    require(archiveId.matches(Regex("[a-zA-Z0-9-]{16,64}")) && createdAt >= 0)
+    require(archiveId.matches(ArchiveIdRegex) && createdAt >= 0)
     require(projects.size <= 1_000 && roomReadings.size <= 50_000)
     val imageEntries = projects.mapNotNull { it.imageEntry }
     require(imageEntries.distinct().size == imageEntries.size) { "Each map must own its image" }
@@ -75,7 +78,7 @@ internal fun BackupArchive.validate() {
         require(p.heightMeters.isFinite() && p.heightMeters > 0 && p.heightMeters <= 100_000)
         require(p.stepLengthMeters.isFinite() && p.stepLengthMeters > 0 && p.stepLengthMeters <= 100)
         require(p.mapTopBearingDegrees.isFinite())
-        require(p.imageEntry == null || p.imageEntry.matches(Regex("images/[0-9]+\\.bin")))
+        require(p.imageEntry == null || p.imageEntry.matches(ImageEntryRegex))
         p.points.forEach { point ->
             require(point.x.isFinite() && point.x in 0f..1f && point.y.isFinite() && point.y in 0f..1f)
             require(point.rssi in -127..0 && point.floorId >= 0 && point.timestamp >= 0)
@@ -88,7 +91,7 @@ internal fun BackupArchive.validate() {
         require(r.averageRssi in -127..0 && r.minRssi in -127..0)
         require(r.linkSpeedMbps >= 0 && r.frequencyMhz >= 0)
         require(r.routerMs == null || r.routerMs.isFinite() && r.routerMs >= 0)
-        require(r.speedMbps == null || r.speedMbps.isFinite())
+        require(r.speedMbps == null || (r.speedMbps.isFinite() && r.speedMbps >= 0f))
         text(r.id); text(r.name); text(r.ssid); text(r.bssid)
     }
 }

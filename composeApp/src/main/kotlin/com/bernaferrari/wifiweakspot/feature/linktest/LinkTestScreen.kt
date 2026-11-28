@@ -13,6 +13,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.horizontalScroll
 import com.bernaferrari.wifiweakspot.core.designsystem.bleed
+import com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion
 import com.bernaferrari.wifiweakspot.core.util.fixed
 
 import androidx.compose.animation.AnimatedContent
@@ -251,7 +252,7 @@ fun LinkTestScreen(
 private fun StartButton(enabled: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "startPress")
+    val scaleState = animateFloatAsState(if (pressed) 0.92f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "startPress")
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
@@ -259,7 +260,7 @@ private fun StartButton(enabled: Boolean, onClick: () -> Unit) {
         interactionSource = interaction,
         shape = androidx.compose.foundation.shape.CircleShape,
         color = androidx.compose.ui.graphics.Color.Transparent,
-        modifier = Modifier.size(248.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+        modifier = Modifier.size(248.dp).graphicsLayer { scaleX = scaleState.value; scaleY = scaleState.value }
     ) {
         SignalMorphBlob(
             quality = if (pressed) SignalQuality.Fair else SignalQuality.Excellent,
@@ -281,9 +282,12 @@ private fun ProgressStage(progress: Float, value: Float?, unit: String, label: S
     // Readings glide to each new value instead of jumping digit by digit.
     // Critically damped, slow springs chase each new target without overshoot and keep their
     // velocity when the next reply lands, so bursts of replies read as one continuous motion.
-    val chase = androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow)
+    val reduceMotion = LocalReduceMotion.current
+    val chase = if (reduceMotion) androidx.compose.animation.core.snap()
+        else androidx.compose.animation.core.spring<Float>(dampingRatio = 1f, stiffness = androidx.compose.animation.core.Spring.StiffnessVeryLow)
     val shown by animateFloatAsState(value ?: 0f, chase, label = "linkValue")
-    val stroke = with(LocalDensity.current) { Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round) }
+    val density = LocalDensity.current
+    val stroke = remember(density) { with(density) { Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round) } }
     val animated by animateFloatAsState(progress, chase, label = "linkProgress")
     Box(contentAlignment = Alignment.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         CircularWavyProgressIndicator(

@@ -36,11 +36,7 @@ class AndroidBackupService(
         try {
             return withContext(Dispatchers.IO) {
                 mutex.withLock {
-                    runCatching {
-                        val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
-                        context.cacheDir.listFiles { file -> file.name.startsWith("backup-") && file.name.endsWith(".zip") && file.lastModified() < cutoff }
-                            ?.forEach { it.delete() }
-                    }
+                    pruneStaleTemporaryFiles()
                     rooms.migrateLegacyIfNeeded()
                     recoverPendingImportsLocked()
                     val images = mutableMapOf<String, File>()
@@ -85,6 +81,17 @@ class AndroidBackupService(
         }
     }
 
+
+    private fun pruneStaleTemporaryFiles() {
+        runCatching {
+            val cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000
+            context.cacheDir.listFiles { file ->
+                file.lastModified() < cutoff &&
+                    ((file.name.startsWith("backup-") && file.name.endsWith(".zip")) || file.name.startsWith("restore-"))
+            }?.forEach { if (it.isDirectory) it.deleteRecursively() else it.delete() }
+        }
+    }
+
     private inner class Export(private val file: File) : PreparedBackup {
         override suspend fun writeTo(destination: String) {
             var written = false
@@ -107,6 +114,7 @@ class AndroidBackupService(
 
     override suspend fun restoreFrom(source: String): RestoreResult = withContext(Dispatchers.IO) {
         mutex.withLock {
+            pruneStaleTemporaryFiles()
             rooms.migrateLegacyIfNeeded()
             recoverPendingImportsLocked()
             val staging = File(context.cacheDir, "restore-${UUID.randomUUID()}").apply { check(mkdirs()) }

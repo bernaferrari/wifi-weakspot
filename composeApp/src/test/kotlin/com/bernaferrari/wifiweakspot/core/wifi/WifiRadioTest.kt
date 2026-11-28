@@ -73,4 +73,22 @@ class WifiRadioTest {
         val formatted = formatDate(1_700_000_000_000L)
         assertTrue(formatted.matches(Regex("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}")))
     }
+
+    @Test
+    fun enterpriseAndOweCapabilities_areLabeledAndSecured() {
+        assertEquals("Enterprise", securityLabel("[EAP-ESS]"))
+        assertEquals("OWE", securityLabel("[OWE-ESS]"))
+        assertTrue(isNetworkSecured("[OWE-ESS]"))
+        assertTrue(isNetworkSecured("[EAP-ESS]"))
+        assertEquals("WPA2", securityLabel("[WPA2-EAP-CCMP][RSN]"))
+    }
+
+    @Test
+    fun formatDistance_roundsAndGuardsInvalidInput() {
+        assertEquals("~10 m", formatDistance(9.96))
+        assertEquals("~11 m", formatDistance(10.9))
+        assertEquals("~3.5 m", formatDistance(3.46))
+        assertEquals("~0.0 m", formatDistance(Double.NaN))
+        assertEquals("~0.0 m", formatDistance(-2.0))
+    }
 }
