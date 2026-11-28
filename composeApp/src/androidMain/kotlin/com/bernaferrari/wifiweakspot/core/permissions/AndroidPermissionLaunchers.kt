@@ -47,7 +47,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         pending[0]?.invoke(granted)
         pending[0] = null
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val target = floorplanTarget
         scope.launch {
@@ -97,7 +97,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
             },
             pickFloorplan = { target ->
                 floorplanTarget = target
-                runCatching { picker.launch("image/*") }
+                runCatching { picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             },
             floorplanPick = floorplanPick,
             consumeFloorplanPick = { floorplanPick.value = null }

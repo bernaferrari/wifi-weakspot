@@ -77,7 +77,6 @@ android {
 dependencies {
     implementation(projects.composeApp)
     implementation(libs.androidx.activity.compose)
-    implementation(libs.compose.ui.tooling.preview)
     "screenshotsImplementation"(libs.koin.android)
     "screenshotsImplementation"(libs.androidx.datastore.preferences.core)
     "screenshotsImplementation"(libs.kotlinx.datetime)

@@ -20,6 +20,7 @@ import com.bernaferrari.wifiweakspot.core.platform.LocalAppVersion
 import com.bernaferrari.wifiweakspot.core.platform.LocalBackHandler
 import com.bernaferrari.wifiweakspot.core.platform.LocalPermissionLaunchers
 import com.bernaferrari.wifiweakspot.core.platform.LocalWebContent
+import androidx.compose.runtime.DisposableEffect
 
 /** Android host for the shared [App]: activity-bound launchers, back gesture, and WebView. */
 @Composable
@@ -53,6 +54,19 @@ fun AndroidApp() {
 @Composable
 private fun AndroidWebPage(url: String, modifier: Modifier) {
     if (!isSpeedTestPage(url.toUri())) return
+    val webViewRef = remember { arrayOfNulls<WebView>(1) }
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> webViewRef[0]?.onPause()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> webViewRef[0]?.onResume()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     AndroidView(
         factory = { context ->
             WebView(context).apply {
@@ -60,6 +74,9 @@ private fun AndroidWebPage(url: String, modifier: Modifier) {
                 settings.domStorageEnabled = true
                 settings.allowFileAccess = false
                 settings.allowContentAccess = false
+                settings.javaScriptCanOpenWindowsAutomatically = false
+                settings.setSupportMultipleWindows(false)
+                settings.safeBrowsingEnabled = true
                 settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -72,9 +89,16 @@ private fun AndroidWebPage(url: String, modifier: Modifier) {
                     }
                 }
                 loadUrl(url)
+                webViewRef[0] = this
             }
         },
-        onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
+        onRelease = {
+            it.stopLoading()
+            it.onPause()
+            it.loadUrl("about:blank")
+            it.destroy()
+            webViewRef[0] = null
+        },
         modifier = modifier
     )
 }

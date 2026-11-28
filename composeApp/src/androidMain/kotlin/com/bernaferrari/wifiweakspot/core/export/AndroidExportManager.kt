@@ -40,9 +40,10 @@ class AndroidExportManager(private val context: Context) : ExportManager {
                 .setType("text/csv")
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .apply { clipData = android.content.ClipData.newRawUri(chooserTitle, uri) }
             context.startActivity(
                 Intent.createChooser(send, chooserTitle)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
             )
         } catch (cancelled: CancellationException) {
             file.delete()

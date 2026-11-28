@@ -11,13 +11,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import com.materialkolor.material3.rememberDynamicMaterialThemeState
 import com.bernaferrari.wifiweakspot.core.datastore.SettingsRepository
 import com.bernaferrari.wifiweakspot.core.platform.PlatformTheme
 import org.koin.compose.koinInject
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Preferences already loaded by the app-level theme; screens must not restart at defaults. */
 @Immutable
@@ -40,11 +40,11 @@ fun WifiWeakspotTheme(
 ) {
     val settingsRepository: SettingsRepository = koinInject()
     val platform: PlatformTheme = koinInject()
-    val darkPreference by settingsRepository.isDarkMode.collectAsState(initial = null)
-    val reduceMotionSetting by settingsRepository.reduceMotion.collectAsState(initial = false)
-    val dynamicColor by settingsRepository.dynamicColor.collectAsState(initial = true)
-    val seedColorInt by settingsRepository.seedColor.collectAsState(initial = 0xFF3F51B5.toInt())
-    val colorStyle by settingsRepository.colorStyle.collectAsState(initial = ColorStyle.Expressive)
+    val darkPreference by settingsRepository.isDarkMode.collectAsStateWithLifecycle(initialValue = null)
+    val reduceMotionSetting by settingsRepository.reduceMotion.collectAsStateWithLifecycle(initialValue = false)
+    val dynamicColor by settingsRepository.dynamicColor.collectAsStateWithLifecycle(initialValue = true)
+    val seedColorInt by settingsRepository.seedColor.collectAsStateWithLifecycle(initialValue = 0xFF3F51B5.toInt())
+    val colorStyle by settingsRepository.colorStyle.collectAsStateWithLifecycle(initialValue = ColorStyle.Expressive)
     val effectiveDark = darkPreference ?: darkTheme
     val reduceMotion = reduceMotionSetting || platform.systemReducedMotion()
     platform.ApplySystemBars(effectiveDark)

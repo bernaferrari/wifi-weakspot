@@ -8,11 +8,9 @@ import com.bernaferrari.wifiweakspot.navigation.NavigationState
 import com.bernaferrari.wifiweakspot.navigation.WifiWeakspotNavigationSuite
 import com.bernaferrari.wifiweakspot.navigation.fadeThrough
 import com.bernaferrari.wifiweakspot.navigation.wideFade
-import androidx.compose.animation.core.*
 import com.bernaferrari.wifiweakspot.feature.tools.ToolType
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalLocale
@@ -32,7 +30,6 @@ import com.bernaferrari.wifiweakspot.feature.overview.OverviewScreen
 import com.bernaferrari.wifiweakspot.feature.settings.SettingsScreen
 import com.bernaferrari.wifiweakspot.feature.setup.ScanSetupScreen
 import com.bernaferrari.wifiweakspot.feature.walk.WalkScreen
-import androidx.compose.animation.*
 import com.bernaferrari.wifiweakspot.feature.linktest.LinkTestScreen
 import com.bernaferrari.wifiweakspot.feature.linktest.InternetSpeedScreen
 import com.bernaferrari.wifiweakspot.feature.survey.SurveyScreen
@@ -43,14 +40,15 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
 fun App(locale: androidx.compose.ui.text.intl.Locale = LocalLocale.current) {
     val settingsRepository: SettingsRepository = koinInject()
-    val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsState(initial = true)
-    val signalDisplay by settingsRepository.signalDisplay.collectAsState(initial = com.bernaferrari.wifiweakspot.core.wifi.SignalDisplay.Percentage)
+    val hapticsEnabled by settingsRepository.hapticsEnabled.collectAsStateWithLifecycle(initialValue = true)
+    val signalDisplay by settingsRepository.signalDisplay.collectAsStateWithLifecycle(initialValue = com.bernaferrari.wifiweakspot.core.wifi.SignalDisplay.Percentage)
     val permissionGate: PermissionGate = koinInject()
-    val permissionState by permissionGate.state.collectAsState()
+    val permissionState by permissionGate.state.collectAsStateWithLifecycle()
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, permissionGate) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
@@ -70,7 +68,7 @@ fun App(locale: androidx.compose.ui.text.intl.Locale = LocalLocale.current) {
             // Null while preferences load, so returning users never see the welcome flash by.
             val onboardingDone by remember(settingsRepository) {
                 settingsRepository.onboardingDone.map<Boolean, Boolean?> { it }
-            }.collectAsState(initial = null)
+            }.collectAsStateWithLifecycle(initialValue = null)
             val scope = rememberCoroutineScope()
             when (onboardingDone) {
                 null -> Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {}
@@ -240,7 +238,7 @@ private fun AppDestinations(
             Readable { ScanSetupScreen(onBack = { navigation.pop(key) }) }
         }
     }
-    val transition = if (wide) wideFade<androidx.navigation3.runtime.NavKey>(reduceMotion) else fadeThrough(reduceMotion)
+    val transition = remember(wide, reduceMotion) { if (wide) wideFade<androidx.navigation3.runtime.NavKey>(reduceMotion) else fadeThrough(reduceMotion) }
     androidx.navigation3.ui.NavDisplay(
         entries = navigation.entries(entryProvider),
         onBack = { navigation.pop() },

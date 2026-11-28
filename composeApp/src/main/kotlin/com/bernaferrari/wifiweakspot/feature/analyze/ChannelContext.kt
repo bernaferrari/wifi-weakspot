@@ -32,13 +32,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay
 import com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
-import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
 import com.bernaferrari.wifiweakspot.core.wifi.WifiNetwork
 import com.bernaferrari.wifiweakspot.core.wifi.competitorsOf
-import com.bernaferrari.wifiweakspot.core.wifi.frequencyToChannel
 
 /** One stable place for the scan's recommendation or the selected radio's current reading. */
 @Composable
@@ -51,7 +48,7 @@ internal fun ChannelContext(
     showRecommendation: Boolean,
     onClearSelection: () -> Unit
 ) {
-    val competitors = remember(networks, connected.bssid, connected.frequency) {
+    val competitors = remember(networks, connected.bssid, connected.frequency, connected.isConnected) {
         networks.competitorsOf(connected.bssid.takeIf { connected.isConnected }, connected.frequency)
     }
     val scores = remember(competitors, band) {

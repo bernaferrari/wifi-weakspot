@@ -62,7 +62,8 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
             val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .apply { clipData = ClipData.newRawUri(title, uri) }
+            context.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -73,7 +74,13 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
     }
 
     override fun showMessage(text: String) {
-        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     override fun copyToClipboard(label: String, text: String) {
@@ -85,6 +92,7 @@ class AndroidPlatformActions(private val context: Context) : PlatformActions {
             // Floor plans are often phone photos; decode near screen size, not at full resolution.
             val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
             var sample = 1
             while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 2048) sample *= 2
             val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }

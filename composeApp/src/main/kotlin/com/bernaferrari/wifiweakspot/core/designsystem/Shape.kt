@@ -28,22 +28,3 @@ object WifiWeakspotShapes {
     val extraExtraLarge = ShapeDefaults.ExtraExtraLarge
     val full = RoundedCornerShape(50)
 }
-
-/**
- * Standard alpha values for consistent transparency across the app.
- *
- * - disabled: disabled states
- * - subtle: watermarks and quiet fills
- * - light: light overlays
- * - medium: secondary text and scrims
- * - strong: prominent translucent elements
- * - emphasized: near-opaque emphasis
- */
-object WifiWeakspotAlpha {
-    const val disabled = 0.38f
-    const val subtle = 0.1f
-    const val light = 0.2f
-    const val medium = 0.5f
-    const val strong = 0.7f
-    const val emphasized = 0.87f
-}
