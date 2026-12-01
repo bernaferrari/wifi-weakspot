@@ -61,7 +61,7 @@ object PtBrSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "Planta baixa do projeto"
     override fun coverageMapDescription(count: Int) =
-        "Mapa de cobertura com ${readingCount(count)}. Toque onde você está para medir."
+        "Mapa de cobertura com ${readingCount(count)}."
 
     override val networkNotSeenHere = "Esse Wi-Fi não foi encontrado aqui. Nenhuma medição foi salva."
 

@@ -16,8 +16,8 @@ cd wifi-weakspot
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| JDK | 17 | What CI uses; the wrapper downloads Gradle 9.8.1 |
-| Android SDK | platform `android-37.2` | `compileSdk` 37.2, `targetSdk` 36, `minSdk` 26 (Android 8.0). Set `sdk.dir` in `local.properties` or `ANDROID_HOME` |
+| JDK | 17 | What CI uses; the wrapper downloads Gradle 9.9.3 |
+| Android SDK | platform `android-37.2` | `compileSdk` 37.2, `targetSdk` 37, `minSdk` 26 (Android 8.0). Set `sdk.dir` in `local.properties` or `ANDROID_HOME` |
 | Python 3 | any recent | `scripts/check_bidi.py` and the emulator scripts; Pillow for screenshot tooling |
 | Node.js | any recent | Only for Screenshot Studio and the browser check scripts |
 

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -72,9 +71,7 @@ import com.bernaferrari.wifiweakspot.core.designsystem.signalColors
 import com.bernaferrari.wifiweakspot.core.model.NetworkStatus
 import com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
-import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
 import com.bernaferrari.wifiweakspot.core.wifi.rememberRadioState
-import com.bernaferrari.wifiweakspot.core.designsystem.component.InfoPill
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -237,6 +234,7 @@ fun OverviewScreen(
         ) {
             com.bernaferrari.wifiweakspot.feature.analyze.WifiDetailScreen(
                 network = network,
+                linkRateMbps = status.linkSpeed,
                 onBack = { showConnectionDetail = false },
                 isFavorite = network.bssid in favorites,
                 onToggleFavorite = { scope.launch { settings.toggleFavorite(network.bssid) } },
@@ -316,17 +314,7 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
                     }
                 }
             }
-            if (quality != null) {
-                Spacer(Modifier.height(16.dp))
-                Text(quality.explanation(strings), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(16.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    InfoPill(bandLabel(status.frequency, strings))
-                    if (status.channel > 0) InfoPill(s.channelChip(status.channel))
-                    if (status.linkSpeed > 0) InfoPill(s.linkRateChip(status.linkSpeed))
-                    if (status.security.isNotBlank()) InfoPill(if (status.security == "Open") s.noPassword else status.security)
-                }
-            } else if (!status.isConnected) {
+            if (!status.isConnected) {
                 Spacer(Modifier.height(16.dp))
                 FilledTonalButton(onClick = onOpenWifiSettings, shapes = ButtonDefaults.shapes()) {
                     Text(if (wifiEnabled) s.chooseNetwork else s.turnOnWifi)
@@ -375,18 +363,11 @@ private fun FindWeakSpotsCard(onClick: () -> Unit) {
         shape = WifiWeakspotShapes.extraLarge,
         colors = CardDefaults.cardColors(containerColor = scheme.tertiaryContainer, contentColor = scheme.onTertiaryContainer)
     ) {
-        Row(Modifier.fillMaxWidth().padding(24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(strings.analyze.findWeakSpotsTitle, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(strings.analyze.findWeakSpotsBody, style = MaterialTheme.typography.bodyLarge)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                    Text(strings.analyze.findWeakSpotsAction, style = MaterialTheme.typography.labelLarge)
-                    Spacer(Modifier.width(6.dp))
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
-                }
-            }
-            Spacer(Modifier.width(16.dp))
-            ShapeIcon(Icons.Rounded.TravelExplore, MaterialShapes.SoftBurst, scheme.tertiary, scheme.onTertiary, size = 72.dp, iconSize = 34.dp)
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            ShapeIcon(Icons.Rounded.TravelExplore, MaterialShapes.SoftBurst, scheme.tertiary, scheme.onTertiary, size = 40.dp)
+            Text(strings.analyze.findWeakSpotsAction, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null)
         }
     }
 }

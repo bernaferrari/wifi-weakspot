@@ -27,7 +27,7 @@ This information is used to display nearby signals, compare readings, build cove
 
 Android restricts access to Wi-Fi scans and network names because Wi-Fi identifiers can reveal location. The app requests location permission for these Wi-Fi features. **It does not request GPS coordinates or track your geographic movements.** Positions you place on a coverage map are positions within that map, not GPS locations.
 
-Network and Wi-Fi permissions support connection information, scanning, and diagnostics. You choose any floor-plan image through Android's image picker; the app does not browse your photo library.
+On Android 17 and later, the app asks for local network access when you use a tool that communicates with your router or another local device. You choose any floor-plan image through Android's image picker; the app does not browse your photo library.
 
 ## Network requests and external services
 

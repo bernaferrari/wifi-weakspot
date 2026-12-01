@@ -147,8 +147,8 @@ private fun hueLerp(a: Hct, b: Hct, t: Float): Color {
 }
 
 /**
- * The map's size in meters, reshaped to [aspect] (width / height) while keeping its area. A photo
- * or a viewport decides the shape; the stored size only says how large the home is. An unusable
+ * The map's size in meters, reshaped to [aspect] (width / height) while keeping its area. An imported
+ * photo decides the shape; the stored size only says how large the home is. An unusable
  * aspect keeps the stored size.
  */
 internal fun fieldMetersForAspect(widthMeters: Float, heightMeters: Float, aspect: Float): Pair<Float, Float> {

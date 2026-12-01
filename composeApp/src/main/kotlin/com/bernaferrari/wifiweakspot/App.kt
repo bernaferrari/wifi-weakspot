@@ -89,6 +89,8 @@ fun App(locale: androidx.compose.ui.text.intl.Locale = LocalLocale.current) {
 fun PermissionRequiredScreen(
     onRequestPermission: () -> Unit,
     onOpenSettings: () -> Unit,
+    title: String = strings.common.permissionScreenTitle,
+    body: String = strings.analyze.scanPermissionBody,
     onBack: () -> Unit = {}
 ) {
     Scaffold(topBar = {
@@ -108,10 +110,10 @@ fun PermissionRequiredScreen(
                 size = 120.dp, iconSize = 56.dp
             )
             Spacer(Modifier.height(24.dp))
-            Text(strings.common.permissionScreenTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
-                strings.analyze.scanPermissionBody,
+                body,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -123,6 +125,25 @@ fun PermissionRequiredScreen(
             TextButton(onClick = onOpenSettings) { Text(strings.common.openAppSettings) }
         }
     }
+}
+
+@Composable
+internal fun LocalNetworkPermissionScreen(onBack: () -> Unit) {
+    val gate: PermissionGate = koinInject()
+    PermissionRequiredScreen(
+        onRequestPermission = com.bernaferrari.wifiweakspot.core.platform.LocalPermissionLaunchers.current.requestLocalNetwork,
+        onOpenSettings = gate::openAppSettings,
+        title = strings.common.localNetworkTitle,
+        body = strings.common.localNetworkBody,
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun LocalNetworkContent(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val gate: PermissionGate = koinInject()
+    val permissions by gate.state.collectAsStateWithLifecycle()
+    if (permissions.localNetworkGranted) content() else LocalNetworkPermissionScreen(onBack)
 }
 
 /**
@@ -191,7 +212,11 @@ private fun AppDestinations(
             }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.DevicesDestination>(metadata = push) { key ->
-            Readable { LanScreen(onDeviceClick = { ip -> open(com.bernaferrari.wifiweakspot.navigation.DeviceDestination(ip)) }, onBack = { navigation.pop(key) }) }
+            Readable {
+                LocalNetworkContent(onBack = { navigation.pop(key) }) {
+                    LanScreen(onDeviceClick = { ip -> open(com.bernaferrari.wifiweakspot.navigation.DeviceDestination(ip)) }, onBack = { navigation.pop(key) })
+                }
+            }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.DeviceDestination>(metadata = push) { key ->
             Readable {
@@ -213,11 +238,15 @@ private fun AppDestinations(
             }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.SpeedTestDestination>(metadata = push) { key ->
-            Readable { LinkTestScreen(
-                onBack = { navigation.pop(key) },
-                onOpenInternetTest = { open(com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination) },
-                onOpenHistory = { open(com.bernaferrari.wifiweakspot.navigation.HistoryDestination) }
-            ) }
+            Readable {
+                LocalNetworkContent(onBack = { navigation.pop(key) }) {
+                    LinkTestScreen(
+                        onBack = { navigation.pop(key) },
+                        onOpenInternetTest = { open(com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination) },
+                        onOpenHistory = { open(com.bernaferrari.wifiweakspot.navigation.HistoryDestination) }
+                    )
+                }
+            }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination>(metadata = push) { key ->
             Readable { InternetSpeedScreen(onBack = { navigation.pop(key) }) }

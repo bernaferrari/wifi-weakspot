@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.ko
 import com.bernaferrari.wifiweakspot.core.i18n.SettingsStrings
 
 object KoSettingsStrings : SettingsStrings {
+    override val networkPreview = "네트워크 미리보기"
     override val sectionBackup = "백업"
     override val backupScope = "지도, 평면도 이미지, 방 측정값을 선택한 파일에 저장합니다. 설정과 진단 기록은 포함되지 않습니다."
     override val exportBackup = "백업 저장"

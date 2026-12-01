@@ -61,7 +61,7 @@ object DeSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "Projektgrundriss"
     override fun coverageMapDescription(count: Int) =
-        "Abdeckungskarte mit ${readingCount(count)}. Tippen Sie zum Messen auf die Stelle, an der Sie stehen."
+        "Abdeckungskarte mit ${readingCount(count)}."
 
     override val networkNotSeenHere = "Dieses WLAN wurde hier nicht gefunden. Es wurde keine Messung gespeichert."
 

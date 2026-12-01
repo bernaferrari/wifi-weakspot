@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.zhhans
 import com.bernaferrari.wifiweakspot.core.i18n.AnalyzeStrings
 
 object ZhHansAnalyzeStrings : AnalyzeStrings {
+    override fun keepChannel(channel: Int) = "保留信道 ${channel}。"
 
     private fun networks(count: Int) = "${count} 个网络"
 
@@ -178,9 +179,7 @@ object ZhHansAnalyzeStrings : AnalyzeStrings {
     override val chooseNetwork = "选择网络"
     override val turnOnWifi = "打开Wi-Fi"
     override val dismiss = "解雇"
-    override val findWeakSpotsTitle = "寻找信号薄弱处"
 
-    override val findWeakSpotsBody = "查看哪些房间的信号较弱。"
 
     override val findWeakSpotsAction = "测量各个房间"
 

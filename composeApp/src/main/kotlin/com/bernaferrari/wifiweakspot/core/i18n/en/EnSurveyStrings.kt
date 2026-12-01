@@ -54,7 +54,7 @@ object EnSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "Project floorplan"
     override fun coverageMapDescription(count: Int) =
-        "Coverage map with ${readingCount(count)}. Tap where you are standing to measure."
+        "Coverage map with ${readingCount(count)}."
 
     override val networkNotSeenHere = "That Wi-Fi didn't show up here. Nothing was saved."
     override val projectChangedWhileScanning = "The project changed while scanning. No point was saved."

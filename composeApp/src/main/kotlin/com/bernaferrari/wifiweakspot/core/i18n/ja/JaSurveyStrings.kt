@@ -71,7 +71,7 @@ object JaSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "測定用の間取り図"
 
-    override fun coverageMapDescription(count: Int) = "測定値${count}件のWi-Fiカバレッジマップです。今いる場所をタップして測定してください。"
+    override fun coverageMapDescription(count: Int) = "測定値${count}件のWi-Fiカバレッジマップです。"
 
     override val networkNotSeenHere = "ここでは対象のWi-Fiが見つかりませんでした。測定値は保存していません。"
 

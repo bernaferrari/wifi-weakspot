@@ -55,6 +55,7 @@ enum class ToolType {
 enum class ToolsError { InvalidTarget, ConnectionChanged, DiagnosticFailed }
 
 sealed interface ToolsUiState {
+    data class PermissionRequired(val tool: ToolType, val target: String) : ToolsUiState
     data object Home : ToolsUiState
     data class Running(val tool: ToolType, val target: String) : ToolsUiState
     data class PingResult(val target: String, val results: List<String>) : ToolsUiState
@@ -84,6 +85,16 @@ fun ToolsScreen(
 
     var inputText by rememberSaveable(initialTarget) { mutableStateOf(initialTarget) }
     LaunchedEffect(viewModel, initialTarget, initialTool) { viewModel.open(initialTool, initialTarget) }
+    val pending = uiState as? ToolsUiState.PermissionRequired
+    if (pending != null) {
+        val gate: com.bernaferrari.wifiweakspot.core.permissions.PermissionGate = org.koin.compose.koinInject()
+        val permissions by gate.state.collectAsStateWithLifecycle()
+        LaunchedEffect(pending, permissions.localNetworkGranted) {
+            if (permissions.localNetworkGranted) viewModel.startTool(pending.tool, pending.target)
+        }
+        com.bernaferrari.wifiweakspot.LocalNetworkPermissionScreen(viewModel::reset)
+        return
+    }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val tools = listOf(
@@ -135,6 +146,7 @@ fun ToolsScreen(
             label = "toolsTransition"
         ) { state ->
             when (state) {
+                is ToolsUiState.PermissionRequired -> Unit
                 is ToolsUiState.Home -> {
                     ToolsHomeContent(
                         tools = tools,

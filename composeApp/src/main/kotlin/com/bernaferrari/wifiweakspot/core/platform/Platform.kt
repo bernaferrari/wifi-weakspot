@@ -59,7 +59,8 @@ class PermissionLaunchers(
     /** The picked photo stays here until the map screen receives it. */
     val floorplanPick: StateFlow<FloorplanPick?> = MutableStateFlow(null),
     /** Call once the pick has been taken, so it is not applied twice. */
-    val consumeFloorplanPick: () -> Unit = {}
+    val consumeFloorplanPick: () -> Unit = {},
+    val requestLocalNetwork: () -> Unit = {}
 )
 
 val LocalPermissionLaunchers = staticCompositionLocalOf { PermissionLaunchers() }

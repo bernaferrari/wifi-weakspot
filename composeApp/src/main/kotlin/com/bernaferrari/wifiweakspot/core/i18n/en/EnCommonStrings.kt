@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.en
 import com.bernaferrari.wifiweakspot.core.i18n.CommonStrings
 
 object EnCommonStrings : CommonStrings {
+    override val localNetworkBody = "Allow access to communicate with your router and other devices on this network."
+    override val localNetworkTitle = "Local network access"
     override fun deleteItemTitle(name: String) = "Delete $name?"
 
     override val couldNotSaveChanges = "Couldn’t save the changes. Try again."

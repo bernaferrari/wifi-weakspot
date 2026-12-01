@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.ko
 import com.bernaferrari.wifiweakspot.core.i18n.AnalyzeStrings
 
 object KoAnalyzeStrings : AnalyzeStrings {
+    override fun keepChannel(channel: Int) = "${channel}번 채널을 유지하세요."
 
     private fun networks(count: Int) = "네트워크 ${count}개"
 
@@ -178,9 +179,7 @@ object KoAnalyzeStrings : AnalyzeStrings {
     override val chooseNetwork = "네트워크 선택"
     override val turnOnWifi = "Wi-Fi 켜기"
     override val dismiss = "닫기"
-    override val findWeakSpotsTitle = "신호가 약한 곳 찾기"
 
-    override val findWeakSpotsBody = "어느 방에서 신호가 약한지 확인하세요."
 
     override val findWeakSpotsAction = "방마다 측정하기"
 

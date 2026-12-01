@@ -61,7 +61,7 @@ object EsSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "Plano del proyecto"
     override fun coverageMapDescription(count: Int) =
-        "Mapa de cobertura con ${readingCount(count)}. Toca donde estás parado para medir."
+        "Mapa de cobertura con ${readingCount(count)}."
 
     override val networkNotSeenHere = "No se encontró esa red Wi-Fi aquí. No se guardó ninguna medición."
 

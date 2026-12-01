@@ -47,6 +47,11 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         pending[0]?.invoke(granted)
         pending[0] = null
     }
+    val activity = androidx.activity.compose.LocalActivity.current
+    var requestedLocalNetwork by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val localNetwork = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        gate.checkPermissions()
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val target = floorplanTarget
@@ -87,8 +92,19 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         }
     }
 
-    return remember(scan, picker) {
+    return remember(scan, localNetwork, picker, activity) {
         PermissionLaunchers(
+            requestLocalNetwork = {
+                if (android.os.Build.VERSION.SDK_INT >= 37) {
+                    val permission = Manifest.permission.ACCESS_LOCAL_NETWORK
+                    if (requestedLocalNetwork && activity != null && !activity.shouldShowRequestPermissionRationale(permission)) {
+                        gate.openAppSettings()
+                    } else {
+                        requestedLocalNetwork = true
+                        localNetwork.launch(permission)
+                    }
+                }
+            },
             scan = { onResult ->
                 pending[0] = onResult
                 startedAt[0] = android.os.SystemClock.elapsedRealtime()

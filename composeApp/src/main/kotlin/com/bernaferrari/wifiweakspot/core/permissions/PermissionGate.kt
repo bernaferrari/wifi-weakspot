@@ -11,7 +11,8 @@ enum class PermissionStatus {
 
 data class PermissionState(
     val wifiScan: PermissionStatus,
-    val location: PermissionStatus
+    val location: PermissionStatus,
+    val localNetworkGranted: Boolean = true
 ) {
     /** Scan results are location sensitive. */
     val canScanWifi: Boolean
@@ -21,6 +22,8 @@ data class PermissionState(
 interface PermissionGate {
     val state: StateFlow<PermissionState>
     
+    /** True if this diagnostic would require a local-network grant on this platform. */
+    suspend fun needsLocalNetworkGrant(host: String, dnsLookup: Boolean): Boolean = false
     fun checkPermissions()
     suspend fun requestWifiScanPermission(): PermissionStatus
     fun openAppSettings()

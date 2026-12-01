@@ -27,7 +27,8 @@ class ToolsViewModel(
     private val dnsClient: DnsClient,
     private val portScanner: PortScanner,
     private val dao: com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao,
-    private val networkStatusRepository: NetworkStatusRepository
+    private val networkStatusRepository: NetworkStatusRepository,
+    private val permissions: com.bernaferrari.wifiweakspot.core.permissions.PermissionGate
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ToolsUiState>(ToolsUiState.Home)
@@ -64,6 +65,10 @@ class ToolsViewModel(
         activeJob = viewModelScope.launch {
             try {
                 previous?.join()
+                if (permissions.needsLocalNetworkGrant(normalized, dnsLookup = toolType == ToolType.DNS)) {
+                    _uiState.value = ToolsUiState.PermissionRequired(toolType, normalized)
+                    return@launch
+                }
                 when (toolType) {
                     ToolType.PING -> runPing(normalized)
                     ToolType.DNS -> runDns(normalized)

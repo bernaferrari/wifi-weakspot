@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.zhhans
 import com.bernaferrari.wifiweakspot.core.i18n.SettingsStrings
 
 object ZhHansSettingsStrings : SettingsStrings {
+    override val networkPreview = "网络预览"
     override val sectionBackup = "备份"
     override val backupScope = "将地图、平面图图片和房间测量数据保存到您选择的文件。备份不包含设置和诊断历史记录。"
     override val exportBackup = "保存备份"

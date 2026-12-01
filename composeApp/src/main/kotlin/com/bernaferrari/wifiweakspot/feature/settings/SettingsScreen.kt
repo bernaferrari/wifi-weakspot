@@ -7,7 +7,6 @@ import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.animation.Crossfade
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -149,30 +148,23 @@ fun SettingsScreen(
                     // The style shapes the app's own colors; wallpaper colors come as Android gives them, so the
                     // row slides away while they are in use.
                     androidx.compose.animation.AnimatedVisibility(visible = !(dynamicColor && wallpaperScheme != null)) {
-                        ColorStylePicker(
-                            selected = themeSettings.colorStyle,
-                            seedColor = Color(seedColor),
-                            dark = themeSettings.effectiveDark,
-                            onSelect = { style ->
+                        SettingsBlock(icon = Icons.Default.Palette, title = strings.settings.colorStyle) {
+                            ColorStylePicker(themeSettings.colorStyle) { style ->
                                 haptics.light()
                                 scope.launch { settingsRepository.setColorStyle(style) }
-                            },
-                            modifier = Modifier.fillMaxWidth().padding(16.dp)
-                        )
-                    }
-                    SettingsBlock(
-                        icon = Icons.Default.SignalCellularAlt,
-                        title = strings.settings.showSignalAs,
-                        // The real network badge with your current signal (a sample 84% when offline),
-                        // so each choice previews exactly what the lists will show.
-                        leading = {
-                            Crossfade(signalDisplay, label = "signalPreview") { display ->
-                                CompositionLocalProvider(com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay provides display) {
-                                    com.bernaferrari.wifiweakspot.core.designsystem.component.WifiBadge(rssi = networkStatus?.takeIf { it.isConnected }?.rssi ?: -58, size = 40.dp)
-                                }
                             }
                         }
+                    }
+                    val live = networkStatus?.takeIf { it.hasSignalMeasurement }
+                    val previewRssi = live?.rssi ?: -58
+                    ListItem(
+                        leadingContent = { com.bernaferrari.wifiweakspot.core.designsystem.component.WifiBadge(previewRssi) },
+                        supportingContent = { Text(com.bernaferrari.wifiweakspot.core.wifi.SignalQuality.of(previewRssi).label(strings)) },
+                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                     ) {
+                        Text(live?.ssid?.takeIf { it.isNotBlank() } ?: strings.settings.networkPreview)
+                    }
+                    SettingsBlock(icon = Icons.Default.SignalCellularAlt, title = strings.settings.showSignalAs) {
                         val displays = com.bernaferrari.wifiweakspot.core.wifi.SignalDisplay.entries
                         SettingsChoices(displays, signalDisplay, onSelect = { display ->
                             haptics.light(); scope.launch { settingsRepository.setSignalDisplay(display) }

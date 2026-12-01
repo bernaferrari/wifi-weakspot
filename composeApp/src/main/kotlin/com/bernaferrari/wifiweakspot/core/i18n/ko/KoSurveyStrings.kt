@@ -71,7 +71,7 @@ object KoSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "측정용 평면도"
 
-    override fun coverageMapDescription(count: Int) = "측정값 ${count}개가 있는 Wi-Fi 커버리지 지도입니다. 현재 위치를 눌러 측정하세요."
+    override fun coverageMapDescription(count: Int) = "측정값 ${count}개가 있는 Wi-Fi 커버리지 지도입니다."
 
     override val networkNotSeenHere = "이 위치에서 선택한 Wi-Fi를 찾지 못했습니다. 측정값은 저장되지 않았습니다."
 

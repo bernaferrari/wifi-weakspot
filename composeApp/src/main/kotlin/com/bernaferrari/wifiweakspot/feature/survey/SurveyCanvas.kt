@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.onClick
 import kotlin.math.roundToInt
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import com.bernaferrari.wifiweakspot.core.designsystem.rememberWifiWeakspotHapticFeedback
 
 @Composable
 fun SurveyCanvas(
@@ -62,9 +63,6 @@ fun SurveyCanvas(
     val colorScheme = MaterialTheme.colorScheme
     val gridColor = colorScheme.onSurface.copy(alpha = 0.08f)
     val pinHalo = colorScheme.surface
-    val haptics = rememberWifiWeakspotHapticFeedback()
-    val measureEnabled by rememberUpdatedState(canMeasure)
-    val addLatest by rememberUpdatedState(onPointAdded)
     val pointsLatest by rememberUpdatedState(points)
     val selectLatest by rememberUpdatedState(onPointSelected)
     val moveLatest by rememberUpdatedState(onPositionChanged)
@@ -106,7 +104,7 @@ fun SurveyCanvas(
                 }
             }
     ) {
-    // Match the photo's proportions, or fill the viewport when there is no photo.
+    // Keep physical distances fixed as the window changes size.
     val platform: PlatformActions? = if (imagePath != null && loadImage == null) koinInject() else null
     var photoResolved by remember(imagePath) { mutableStateOf(imagePath == null) }
     val floorplan by key(imagePath) {
@@ -117,16 +115,18 @@ fun SurveyCanvas(
     }
     if (!photoResolved) return@BoxWithConstraints
     val photoAspect = floorplan?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height.toFloat() }
-    val fillViewport = imagePath == null && maxWidth.value > 0f && maxHeight.value > 0f
-    val (fieldWidthMeters, fieldHeightMeters) = when {
-        fillViewport -> fieldMetersForAspect(widthMeters, heightMeters, maxWidth.value / maxHeight.value)
-        photoAspect != null -> fieldMetersForAspect(widthMeters, heightMeters, photoAspect)
-        else -> widthMeters to heightMeters
-    }
+    val (fieldWidthMeters, fieldHeightMeters) = if (photoAspect != null) {
+        fieldMetersForAspect(widthMeters, heightMeters, photoAspect)
+    } else widthMeters to heightMeters
     val fitted = fittedMapSize(maxWidth.value, maxHeight.value, fieldWidthMeters, fieldHeightMeters)
     val mapWidth = fitted.width.dp
     val mapHeight = fitted.height.dp
-    Box(Modifier.align(Alignment.Center).size(mapWidth, mapHeight).onSizeChanged { fittedPixels = it }.graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }) {
+    Box(
+        Modifier.align(Alignment.Center).size(mapWidth, mapHeight)
+            .onSizeChanged { fittedPixels = it }
+            .graphicsLayer { scaleX = zoom; scaleY = zoom; translationX = pan.x; translationY = pan.y }
+            .background(colorScheme.surface).border(1.dp, colorScheme.outlineVariant)
+    ) {
         floorplan?.let { bitmap -> androidx.compose.foundation.Image(
             bitmap = bitmap, contentDescription = strings.survey.floorplanDescription,
             // The box matches the photo's proportions. Pins stay at the same fractions of its width and height.
@@ -219,7 +219,6 @@ fun SurveyCanvas(
                         } else normalizedSurveyPosition(tap.x, tap.y, size.width.toFloat(), size.height.toFloat())?.let { position ->
                             selectLatest(null)
                             moveLatest(position)
-                            if (measureEnabled) { haptics.light(); addLatest(position.x, position.y) }
                         }
                     }
                 }
@@ -277,6 +276,33 @@ fun SurveyCanvas(
                 if (readingIsTimed) drawArc(
                     colorScheme.primary, startAngle = -90f, sweepAngle = 360f * progress.value, useCenter = true,
                     topLeft = center - Offset(pie, pie), size = androidx.compose.ui.geometry.Size(pie * 2, pie * 2)
+                )
+            }
+        }
+        points.firstOrNull { it.id == selectedPointId }?.let { pin ->
+            val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
+            val name = pin.label ?: surveyStrings.pointName(pin.id)
+            androidx.compose.material3.Surface(
+                modifier = Modifier.widthIn(max = mapWidth).layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        val x = (pin.x * constraints.maxWidth - label.width / 2).roundToInt()
+                        val pinY = (pin.y * constraints.maxHeight).roundToInt()
+                        val gap = 16.dp.roundToPx()
+                        val above = pinY - gap - label.height
+                        val y = if (above >= 0) above else pinY + gap
+                        label.place(x.coerceIn(0, constraints.maxWidth - label.width),
+                            y.coerceIn(0, constraints.maxHeight - label.height))
+                    }
+                },
+                shape = MaterialTheme.shapes.small,
+                color = colorScheme.inverseSurface,
+                contentColor = colorScheme.inverseOnSurface
+            ) {
+                androidx.compose.material3.Text(
+                    "$name · ${display.reading(pin.rssi)}", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }

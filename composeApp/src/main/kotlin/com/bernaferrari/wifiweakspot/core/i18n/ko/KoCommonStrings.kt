@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.ko
 import com.bernaferrari.wifiweakspot.core.i18n.CommonStrings
 
 object KoCommonStrings : CommonStrings {
+    override val localNetworkBody = "공유기 및 이 네트워크의 다른 기기와 통신하려면 액세스를 허용하세요."
+    override val localNetworkTitle = "로컬 네트워크 액세스"
     override fun deleteItemTitle(name: String) = "삭제 ${name}?"
 
     override val couldNotSaveChanges = "변경사항을 저장하지 못했습니다. 다시 시도하세요."

@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.ja
 import com.bernaferrari.wifiweakspot.core.i18n.AnalyzeStrings
 
 object JaAnalyzeStrings : AnalyzeStrings {
+    override fun keepChannel(channel: Int) = "チャンネル ${channel} のままで構いません。"
 
     private fun networks(count: Int) = "ネットワーク${count}件"
 
@@ -178,9 +179,7 @@ object JaAnalyzeStrings : AnalyzeStrings {
     override val chooseNetwork = "ネットワークを選択してください"
     override val turnOnWifi = "Wi-Fiをオンにする"
     override val dismiss = "却下"
-    override val findWeakSpotsTitle = "信号が弱い場所を探す"
 
-    override val findWeakSpotsBody = "信号が届きにくい部屋を確認できます。"
 
     override val findWeakSpotsAction = "部屋ごとに測定する"
 

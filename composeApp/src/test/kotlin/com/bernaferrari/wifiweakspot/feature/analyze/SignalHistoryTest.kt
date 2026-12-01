@@ -19,6 +19,15 @@ class SignalHistoryTest {
         assertEquals(listOf(-50), history.rssis()["a"])
     }
 
+    @Test fun persistedSnapshotRetainsObservationTimesAndExcludesRepeatedNeighbors() {
+        val history = SignalHistory()
+        val cached = network("a", 100)
+        val observed = network("b", 90_000)
+        assertEquals(listOf(100L, 90_000L), history.record(listOf(cached, observed)).map { it.toHistoryRow().timestamp })
+        val update = history.record(listOf(cached, network("b", 150_000))).map { it.toHistoryRow() }
+        assertEquals(listOf("b" to 150_000L), update.map { it.bssid to it.timestamp })
+    }
+
     @Test fun epochConversionDriftDoesNotDuplicatePlatformObservation() {
         val history = SignalHistory()
         val first = network("a", 100)

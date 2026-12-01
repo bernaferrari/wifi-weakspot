@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.en
 import com.bernaferrari.wifiweakspot.core.i18n.SettingsStrings
 
 object EnSettingsStrings : SettingsStrings {
+    override val networkPreview = "Network preview"
     override val sectionBackup = "Backup"
     override val backupScope = "Save maps, floor-plan images and room readings in a file you choose. Settings and diagnostic history are not included."
     override val exportBackup = "Save backup"

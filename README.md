@@ -28,7 +28,7 @@ Every nearby 2.4, 5 and 6 GHz network as a wave, so crowded channels are obvious
   <img src="store-listing/en-US/readme/big-screen.jpg" width="100%" alt="Find your weak spots: a coverage map of a home from weak red to strong green on a tablet, and the Rooms screen comparing saved readings">
 </p>
 
-Tap where you stand and the map fills in from red to green. Save a reading in each room to see which one wins, and recheck after moving your router.
+Tap where you stand, then choose **Measure here** to add a reading to the coverage map. Save a reading in each room to see which one wins, and recheck after moving your router.
 
 ## Private by design
 

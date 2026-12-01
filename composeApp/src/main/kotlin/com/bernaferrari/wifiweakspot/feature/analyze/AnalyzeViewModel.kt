@@ -66,7 +66,7 @@ class AnalyzeViewModel(
                 val now = com.bernaferrari.wifiweakspot.core.util.nowMillis()
                 if (now - lastSnapshotAt >= SNAPSHOT_INTERVAL_MS) {
                     lastSnapshotAt = now
-                    persistScanResults(results, now)
+                    persistScanResults(observations)
                 }
             }
         }
@@ -74,21 +74,10 @@ class AnalyzeViewModel(
 
     private var lastSnapshotAt = 0L
 
-    private suspend fun persistScanResults(results: List<WifiNetwork>, savedAt: Long) {
+    private suspend fun persistScanResults(results: List<WifiNetwork>) {
         withContext(Dispatchers.Default) {
-            val rows = results.map { network ->
-                com.bernaferrari.wifiweakspot.core.database.entities.WifiScanResultEntity(
-                    timestamp = savedAt,
-                    ssid = network.ssid,
-                    bssid = network.bssid,
-                    rssi = network.rssi,
-                    frequency = network.frequency,
-                    channelWidth = network.channelWidth,
-                    security = network.security
-                )
-            }
             try {
-                dao.saveWifiScans(rows)
+                dao.saveWifiScans(results.map { it.toHistoryRow() })
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -117,3 +106,14 @@ sealed interface AnalyzeUiState {
 }
 
 private const val SNAPSHOT_INTERVAL_MS = 60_000L
+
+internal fun WifiNetwork.toHistoryRow() =
+    com.bernaferrari.wifiweakspot.core.database.entities.WifiScanResultEntity(
+        timestamp = timestamp,
+        ssid = ssid,
+        bssid = bssid,
+        rssi = rssi,
+        frequency = frequency,
+        channelWidth = channelWidth,
+        security = security
+    )

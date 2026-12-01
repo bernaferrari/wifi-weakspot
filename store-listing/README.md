@@ -36,7 +36,7 @@ Upload only the images listed in `en-US/assets.json`, in that order. Earlier v2/
 
 ## Theme comparison
 
-Native phone and tablet captures are available in both themes, with Expressive as the default color style. Users choose Expressive, Vibrant, Tonal, or CMF through a single unlabeled row of abstract theme previews of buttons and tonal surfaces below the color picker. Names remain available to accessibility services. Preview tiles use the actual generated primary, secondary-container, and tertiary-container roles. The connected network follows the theme primary; other chart series keep their separate, distinguishable hues. The choice is saved and also applies when wallpaper colors provide the seed. Add `&theme=light` or `&theme=dark` to a phone/tablet preview URL to compare identical framing. The five phone images use dark mode for Channels and History, and light mode for Rooms, coverage, and Appearance. Portrait-tablet coverage and Appearance also use light mode. This shows both themes while keeping the colorful graphs on a dark canvas.
+Native phone and tablet captures are available in both themes, with Expressive as the default color style. Users choose a named color style below the seed picker and can preview the active colors on a network row. Wallpaper colors use the system palette. Add `&theme=light` or `&theme=dark` to a phone/tablet preview URL to compare identical framing. The five phone images use dark mode for Channels and History, and light mode for Rooms, coverage, and Appearance. Portrait-tablet coverage and Appearance also use light mode. This shows both themes while keeping the colorful graphs on a dark canvas.
 
 After capturing both themes, run `python3 scripts/compare_screenshot_themes.py` (requires Pillow) to create side-by-side previews in `en-US/comparisons/`.
 
@@ -84,7 +84,7 @@ Run `python3 scripts/refresh_readme_assets.py --check` to check that every READM
 
 ## Settings selection regression check
 
-With the browser demo distribution served on port 8795, run `node scripts/check_settings_state.cjs` with Playwright installed (`PLAYWRIGHT_MODULE` can point to an existing installation). The script uses `capturePreferencesDelay=700` to model asynchronous Android preference reads. It verifies Dark, Light, and Auto plus a custom palette, CMF style, and dBm selection immediately on re-entering Settings. The ordinary demo has no injected delay.
+With the browser demo distribution served on port 8795, run `node scripts/check_settings_state.cjs` with Playwright installed (`PLAYWRIGHT_MODULE` can point to an existing installation). The script uses `capturePreferencesDelay=700` to model asynchronous Android preference reads. It verifies Dark, Light, and Auto plus a custom palette, the Muted style, and dBm selection immediately on re-entering Settings. The ordinary demo has no injected delay.
 
 Settings reads the preferences already loaded by the app-level theme and app providers, so entering the screen does not briefly fall back to Auto, wallpaper colors, or percentage display.
 

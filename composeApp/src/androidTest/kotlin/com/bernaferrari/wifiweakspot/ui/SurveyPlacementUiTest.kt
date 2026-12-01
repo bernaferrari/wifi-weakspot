@@ -27,25 +27,44 @@ class SurveyPlacementUiTest {
     @get:Rule val composeRule = createComposeRule()
 
     @Test
-    fun tappingCanvasAddsPointAtNormalizedCenter() {
-        var added: Pair<Float, Float>? = null
+    fun tappingRectangularViewportSelectsPointWithoutTakingReading() {
+        var added = false
+        var selected: SurveyPosition? = null
         composeRule.setWifiWeakspotContent {
             SurveyCanvas(
                 points = emptyList(),
-                onPointAdded = { x, y -> added = x to y },
-                modifier = Modifier.size(300.dp),
+                onPointAdded = { _, _ -> added = true },
+                onPositionChanged = { selected = it },
+                modifier = Modifier.size(160.dp, 300.dp),
                 canMeasure = true
             )
         }
 
         composeRule.onNodeWithContentDescription(EnStrings.survey.coverageMapDescription(0))
             .assertIsDisplayed()
-            .performTouchInput { click(center) }
+            .performTouchInput {
+                assertEquals(width, height)
+                click(center)
+            }
         composeRule.waitForIdle()
 
-        val point = added ?: error("Canvas click did not add a point")
-        assertTrue(abs(point.first - 0.5f) < 0.02f)
-        assertTrue(abs(point.second - 0.5f) < 0.02f)
+        assertEquals(false, added)
+        val point = requireNotNull(selected)
+        assertTrue(abs(point.x - 0.5f) < 0.02f)
+        assertTrue(abs(point.y - 0.5f) < 0.02f)
+    }
+
+    @Test
+    fun selectedPinShowsItsLabelAndReadingOnTheMap() {
+        val point = com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity(
+            id = 7, projectId = 1, x = 0.98f, y = 0.02f, rssi = -72,
+            ssid = null, bssid = null, timestamp = 1, label = "Kitchen"
+        )
+        composeRule.setWifiWeakspotContent {
+            SurveyCanvas(points = listOf(point), selectedPointId = point.id, onPointAdded = { _, _ -> },
+                modifier = Modifier.size(200.dp))
+        }
+        composeRule.onNodeWithText("Kitchen · ", substring = true).assertIsDisplayed()
     }
 
     @Test

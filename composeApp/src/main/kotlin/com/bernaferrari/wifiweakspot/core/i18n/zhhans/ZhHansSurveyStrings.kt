@@ -71,7 +71,7 @@ object ZhHansSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "测量用平面图"
 
-    override fun coverageMapDescription(count: Int) = "Wi-Fi 覆盖图，共 ${count} 条读数。点击你所在的位置进行测量。"
+    override fun coverageMapDescription(count: Int) = "Wi-Fi 覆盖图，共 ${count} 条读数。"
 
     override val networkNotSeenHere = "在此位置未发现所选 Wi-Fi，未保存任何读数。"
 

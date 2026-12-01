@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.ptbr
 import com.bernaferrari.wifiweakspot.core.i18n.AnalyzeStrings
 
 object PtBrAnalyzeStrings : AnalyzeStrings {
+    override fun keepChannel(channel: Int) = "Mantenha o canal $channel."
 
     private fun networks(count: Int) = if (count == 1) "1 rede" else "${count} redes"
 
@@ -139,8 +140,6 @@ object PtBrAnalyzeStrings : AnalyzeStrings {
     override val chooseNetwork = "Escolha uma rede"
     override val turnOnWifi = "Ative Wi-Fi"
     override val dismiss = "Liberar"
-    override val findWeakSpotsTitle = "Encontre pontos fracos"
-    override val findWeakSpotsBody = "Veja onde o sinal fica fraco."
 
     override val findWeakSpotsAction = "Verifique seus cômodos"
     override fun networksNearby(count: Int) = "${networks(count)} nas proximidades"

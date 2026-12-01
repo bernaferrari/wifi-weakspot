@@ -24,8 +24,8 @@ async function waitForChecked(page, role, name) {
     await page.waitForTimeout(800);
     await page.getByRole('radio', { name: 'Green', exact: true }).click({ force: true });
     await waitForChecked(page, 'radio', 'Green');
-    await page.getByRole('radio', { name: 'CMF', exact: true }).click({ force: true });
-    await waitForChecked(page, 'radio', 'CMF');
+    await page.getByRole('radio', { name: 'Muted', exact: true }).click({ force: true });
+    await waitForChecked(page, 'radio', 'Muted');
     await page.mouse.move(370, 650);
     await page.mouse.wheel(0, 450);
     await page.waitForTimeout(700);
@@ -45,7 +45,7 @@ async function waitForChecked(page, role, name) {
       assert(await page.getByRole('checkbox', { name: theme, exact: true }).isChecked(), `${theme} reset on entry`);
       const palette = page.getByRole('radio', { name: 'Green', exact: true });
       assert(await palette.isChecked() || await palette.getAttribute('aria-selected') === 'true', 'Palette reset on entry');
-      const style = page.getByRole('radio', { name: 'CMF', exact: true });
+      const style = page.getByRole('radio', { name: 'Muted', exact: true });
       assert(await style.isChecked() || await style.getAttribute('aria-selected') === 'true', 'Color style reset on entry');
       assert(await page.getByRole('checkbox', { name: 'dBm', exact: true }).isChecked(), 'Signal display reset on entry');
       console.log(`${theme}: theme, palette, color style, and signal display preserved on first frame`);

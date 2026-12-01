@@ -61,7 +61,7 @@ object ItSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "Pianta del progetto"
     override fun coverageMapDescription(count: Int) =
-        "Mappa di copertura con ${readingCount(count)}. Tocca il punto in cui ti trovi per misurare."
+        "Mappa di copertura con ${readingCount(count)}."
 
     override val networkNotSeenHere = "Questa rete Wi-Fi non è stata rilevata qui. Nessuna misurazione è stata salvata."
 

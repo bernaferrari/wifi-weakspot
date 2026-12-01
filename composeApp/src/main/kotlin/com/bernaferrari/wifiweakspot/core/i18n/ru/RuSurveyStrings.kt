@@ -61,7 +61,7 @@ object RuSurveyStrings : SurveyStrings {
 
     override val floorplanDescription = "План проекта"
     override fun coverageMapDescription(count: Int) =
-        "Карта покрытия с ${readingCount(count)}. Нажмите, где вы стоите, чтобы измерить."
+        "Карта покрытия с ${readingCount(count)}."
 
     override val networkNotSeenHere = "Эта сеть Wi-Fi здесь не обнаружена. Измерение не сохранено."
 

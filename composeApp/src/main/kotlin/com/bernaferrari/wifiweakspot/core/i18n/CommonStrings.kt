@@ -2,6 +2,8 @@ package com.bernaferrari.wifiweakspot.core.i18n
 
 /** Shared actions, navigation, permissions, and small reusable components. */
 interface CommonStrings {
+    val localNetworkBody: String
+    val localNetworkTitle: String
     fun deleteItemTitle(name: String): String
     val hiddenNetworkShort: String
     val network: String

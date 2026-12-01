@@ -3,7 +3,7 @@ package com.bernaferrari.wifiweakspot.feature.analyze
 import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 
-internal data class ChannelHint(val channel: Int, val label: String)
+internal data class ChannelHint(val channel: Int, val label: String, val keepCurrent: Boolean = false)
 
 /** The explanation keeps the same scan comparison that the person tapped. */
 internal data class ChannelAdviceSnapshot(val hint: ChannelHint, val band: FrequencyBand, val scores: List<ChannelScore>)
@@ -16,7 +16,7 @@ internal fun channelHint(scores: List<ChannelScore>, currentChannel: Int?, strin
     return if (current != null && current.score <= best.score) {
         ChannelHint(current.channelNumber, if (current.rating == TrafficRating.LOW) {
             s.channelLooksClear
-        } else s.noChannelImprovement)
+        } else s.noChannelImprovement, keepCurrent = true)
     } else if (current != null) {
         ChannelHint(best.channelNumber, s.lessOverlapThanChannel(current.channelNumber))
     } else {

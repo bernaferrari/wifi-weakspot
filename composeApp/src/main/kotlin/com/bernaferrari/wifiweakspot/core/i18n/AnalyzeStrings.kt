@@ -8,6 +8,7 @@ package com.bernaferrari.wifiweakspot.core.i18n
  * dBm readings and MHz widths arrive already formatted.
  */
 interface AnalyzeStrings {
+    fun keepChannel(channel: Int): String
 
     // Shared across the Networks and Home screens
 
@@ -302,8 +303,6 @@ interface AnalyzeStrings {
     /** Icon button description: dismisses a card. */
     val dismiss: String
 
-    val findWeakSpotsTitle: String
-    val findWeakSpotsBody: String
     val findWeakSpotsAction: String
 
     /** Nearby card title. */

@@ -58,7 +58,8 @@ fun WifiDetailScreen(
     onToggleFavorite: () -> Unit = {},
     /** Null hides "Watch", for places that can't show the live graph. */
     onTrack: (() -> Unit)? = null,
-    onShare: () -> Unit = {}
+    onShare: () -> Unit = {},
+    linkRateMbps: Int = 0
 ) {
     val quality = SignalQuality.of(network.rssi)
     val colors = signalColors(quality)
@@ -85,6 +86,7 @@ fun WifiDetailScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (linkRateMbps > 0) Text(s.linkRateChip(linkRateMbps), style = MaterialTheme.typography.bodyMedium)
                 Text(quality.headline(strings), style = MaterialTheme.typography.titleMedium, color = colors.accent)
                 Text(
                     s.seenReading(network.rssi, relativeTime(network.timestamp, strings = strings)),

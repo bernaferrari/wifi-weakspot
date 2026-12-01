@@ -2,6 +2,7 @@ package com.bernaferrari.wifiweakspot.core.i18n
 
 /** Settings, About, the color picker, and the first-run onboarding screen. */
 interface SettingsStrings {
+    val networkPreview: String
     // Local backup of surveys and room readings.
     val sectionBackup: String
     val backupScope: String

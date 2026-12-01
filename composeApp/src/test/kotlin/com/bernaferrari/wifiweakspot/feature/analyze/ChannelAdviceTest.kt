@@ -15,6 +15,7 @@ class ChannelAdviceTest {
         val hint = channelHint(scores(2462), 6)!!
         assertEquals(6, hint.channel)
         assertEquals("Your channel isn’t crowded", hint.label)
+        assertEquals(true, hint.keepCurrent)
     }
 
     @Test fun equalNonstandardChannelAlsoAvoidsFalseImprovementClaim() {
@@ -25,6 +26,7 @@ class ChannelAdviceTest {
         val hint = channelHint(scores(2437), 6)!!
         assertEquals(1, hint.channel)
         assertEquals("Less crowded than channel 6", hint.label)
+        assertEquals(false, hint.keepCurrent)
     }
 
     @Test fun missingRouterSupportDoesNotInventAFiveGhzRecommendation() {

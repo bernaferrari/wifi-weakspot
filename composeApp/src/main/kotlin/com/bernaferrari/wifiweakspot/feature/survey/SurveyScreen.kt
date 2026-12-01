@@ -67,6 +67,7 @@ fun SurveyScreen(
     var selectedPointId by remember(project?.id, selectedFloor) { mutableStateOf<Long?>(null) }
     var cursor by remember(project?.id, selectedFloor) { mutableStateOf(SurveyPosition(0.5f, 0.5f)) }
     val selectedPoint = points.find { it.id == selectedPointId }
+        ?: points.lastOrNull { it.x == cursor.x && it.y == cursor.y }
     var renamingPoint by remember { mutableStateOf<com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity?>(null) }
     val networks by viewModel.availableNetworks.collectAsStateWithLifecycle()
     val isScanning by viewModel.isScanning.collectAsStateWithLifecycle()
@@ -266,11 +267,10 @@ fun SurveyScreen(
             return@Scaffold
         }
         Row(Modifier.padding(padding).fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxHeight()) {
             // Controls occupy their own space, so they never obscure map readings.
-            Box(
+            Column(
                 Modifier
-                    .fillMaxSize()
+                    .weight(1f).fillMaxHeight()
                     .padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)
                     .clip(com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes.extraLarge)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
@@ -280,24 +280,10 @@ fun SurveyScreen(
                         drawLayer(mapLayer)
                     }
             ) {
-                key(project?.id, selectedFloor) { SurveyCanvas(
-                    points = points, onPointAdded = viewModel::addPoint,
-                    modifier = Modifier.fillMaxSize(),
-                    canMeasure = !isSampling && !isUpdatingProject && hasTarget,
-                    livePosition = position.takeIf { isSampling }, imagePath = project?.imagePath,
-                    expectedReadingMillis = expectedReadingMillis,
-                    readingIsTimed = readingIsTimed,
-                    widthMeters = project?.widthMeters ?: 10f,
-                    heightMeters = project?.heightMeters ?: 10f,
-                    cursor = cursor, selectedPointId = selectedPointId,
-                    onPositionChanged = { cursor = it },
-                    onPointSelected = { selectedPointId = it },
-                    onPointRecheck = { id -> points.find { it.id == id }?.let(viewModel::recheckPoint) }
-                ) }
                 // Floors on the left, legend on the right; with many floors the legend wraps below
                 // instead of colliding.
                 androidx.compose.foundation.layout.FlowRow(
-                    Modifier.align(Alignment.TopStart).fillMaxWidth().padding(12.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     itemVerticalAlignment = Alignment.CenterVertically
@@ -310,7 +296,20 @@ fun SurveyScreen(
                     )
                     if (points.isNotEmpty()) SignalLegend()
                 }
-            }
+                key(project?.id, selectedFloor) { SurveyCanvas(
+                    points = points, onPointAdded = viewModel::addPoint,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    canMeasure = !isSampling && !isUpdatingProject && hasTarget,
+                    livePosition = position.takeIf { isSampling }, imagePath = project?.imagePath,
+                    expectedReadingMillis = expectedReadingMillis,
+                    readingIsTimed = readingIsTimed,
+                    widthMeters = project?.widthMeters ?: 10f,
+                    heightMeters = project?.heightMeters ?: 10f,
+                    cursor = cursor, selectedPointId = selectedPoint?.id,
+                    onPositionChanged = { cursor = it },
+                    onPointSelected = { selectedPointId = it },
+                    onPointRecheck = { id -> points.find { it.id == id }?.let(viewModel::recheckPoint) }
+                ) }
             }
             if (shortLandscape) Box(Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
                 controls(Modifier.fillMaxWidth().padding(end = 12.dp, top = 4.dp, bottom = 12.dp))

@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.zhhans
 import com.bernaferrari.wifiweakspot.core.i18n.CommonStrings
 
 object ZhHansCommonStrings : CommonStrings {
+    override val localNetworkBody = "允许访问以便与路由器和此网络上的其他设备通信。"
+    override val localNetworkTitle = "本地网络访问权限"
     override fun deleteItemTitle(name: String) = "删除${name}？"
 
     override val couldNotSaveChanges = "无法保存更改，请重试。"

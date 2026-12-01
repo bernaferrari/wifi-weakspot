@@ -88,12 +88,16 @@ internal fun ChannelAdviceSheet(snapshot: ChannelAdviceSnapshot, onDismiss: () -
                     Text(s.channelAdviceBasis, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ChannelStep(1, Icons.Rounded.Router, strings.tools.openRouterSettings)
-                ChannelStep(2, Icons.Rounded.Wifi, s.channelChangeInstructions(hint.channel, band.label))
-                ChannelStep(3, Icons.Rounded.Save, s.channelApplyChange)
+            if (hint.keepCurrent) {
+                Text(s.keepChannel(hint.channel), style = MaterialTheme.typography.titleMedium)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ChannelStep(1, Icons.Rounded.Router, strings.tools.openRouterSettings)
+                    ChannelStep(2, Icons.Rounded.Wifi, s.channelChangeInstructions(hint.channel, band.label))
+                    ChannelStep(3, Icons.Rounded.Save, s.channelApplyChange)
+                }
+                Text(s.channelChangeNote, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
-            Text(s.channelChangeNote, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             FilledTonalButton(onClick = {
                 scope.launch { sheetState.hide() }.invokeOnCompletion {
                     if (!sheetState.isVisible) onDismiss()

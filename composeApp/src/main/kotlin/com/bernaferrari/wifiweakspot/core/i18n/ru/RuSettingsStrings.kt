@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.i18n.ru
 import com.bernaferrari.wifiweakspot.core.i18n.SettingsStrings
 
 object RuSettingsStrings : SettingsStrings {
+    override val networkPreview = "Предпросмотр сети"
     override val sectionBackup = "Резервная копия"
     override val backupScope = "Сохраните карты, изображения планов и замеры комнат в выбранный файл. Настройки и история диагностики не включены."
     override val exportBackup = "Сохранить копию"

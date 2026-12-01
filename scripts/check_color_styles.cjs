@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const base = process.env.DEMO_SERVER || 'http://127.0.0.1:8795';
-const names = ['Expressive', 'Vibrant', 'Tonal', 'CMF'];
+const names = ['Expressive', 'Vibrant', 'Tonal', 'Muted'];
 async function selected(choice) {
   return await choice.getAttribute('aria-selected') === 'true' || await choice.getAttribute('aria-checked') === 'true';
 }
@@ -45,10 +45,10 @@ async function reveal(page, choice) {
       await page.getByRole('tab',{name:'Home',exact:true}).click({force:true});
       await page.waitForTimeout(300);
       await page.getByRole('tab',{name:'Settings',exact:true}).click({force:true});
-      const cmf=page.getByRole('radio',{name:'CMF',exact:true}); await cmf.waitFor();
-      assert(await selected(cmf), 'Saved CMF style reset when returning to Settings');
+      const muted=page.getByRole('radio',{name:'Muted',exact:true}); await muted.waitFor();
+      assert(await selected(muted), 'Saved Muted style reset when returning to Settings');
       assert.equal(errors.length,0,errors.join('\n'));
-      console.log(`${mode}: all four styles apply, exactly one selected, CMF preserved on return`);
+      console.log(`${mode}: all four styles apply, exactly one selected, Muted preserved on return`);
       await page.close();
     }
   } finally {await browser.close();}
