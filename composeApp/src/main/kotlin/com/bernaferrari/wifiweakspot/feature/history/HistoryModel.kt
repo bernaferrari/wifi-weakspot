@@ -102,7 +102,7 @@ fun routerTests(speedTests: List<SpeedTestResultEntity>): List<RouterTestPoint> 
     val tests = speedTests.filter { it.isRouterTest }
     val latest = tests.maxByOrNull { it.timestamp } ?: return emptyList()
     // Unknown legacy identities cannot safely be combined into a cross-network trend.
-    val scoped = if (latest.ssid.isNullOrBlank()) listOf(latest) else tests.filter { it.ssid == latest.ssid }
+    val scoped = if (latest.networkKey == null) listOf(latest) else tests.filter { it.networkKey == latest.networkKey }
     return scoped.sortedBy { it.timestamp }.map {
         RouterTestPoint(it.timestamp, it.pingMs.takeIf { ms -> ms.isFinite() && ms >= 0f }, it.verdict, it.rssi, it.ssid)
     }

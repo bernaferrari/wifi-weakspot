@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.feature.linktest
 
+import com.bernaferrari.wifiweakspot.core.lan.lanNetworkKey
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
@@ -50,7 +51,8 @@ class LinkTestViewModel(
     private val _message = MutableStateFlow<LinkTestMessage?>(null)
     val message = _message.asStateFlow()
     val history = combine(dao.getSpeedTestHistory(), status) { tests, current ->
-        com.bernaferrari.wifiweakspot.feature.history.routerTests(tests.filter { it.ssid == current.ssid })
+        val key = lanNetworkKey(current)
+        com.bernaferrari.wifiweakspot.feature.history.routerTests(tests.filter { key != null && it.networkKey == key })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _state = MutableStateFlow<LinkTestState>(LinkTestState.Idle)
     val state = _state.asStateFlow()
@@ -122,7 +124,7 @@ class LinkTestViewModel(
                         jitterMs = latency.jitterMs.takeIf { it.isFinite() } ?: -1f,
                         serverName = "$ROUTER_PREFIX${current.gateway}",
                         rssi = current.rssi.takeIf { it in -100..-1 }, frequencyMhz = current.frequency.takeIf { it > 0 },
-                        ssid = current.ssid.takeIf { it.isNotBlank() }, lossPercent = latency.lossPercent
+                        ssid = current.ssid.takeIf { it.isNotBlank() }, networkKey = lanNetworkKey(current), lossPercent = latency.lossPercent
                     ))
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { _message.value = LinkTestMessage.HistoryNotSaved; null }

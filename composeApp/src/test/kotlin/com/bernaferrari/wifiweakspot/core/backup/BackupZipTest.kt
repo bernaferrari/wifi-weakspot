@@ -42,6 +42,20 @@ class BackupZipTest {
         assertEquals(0, point.floorId)
     }
 
+    @Test fun eachFloorKeepsItsOwnImageAcrossBackup() {
+        val floors = mapOf(0 to "images/1.bin", 1 to "images/0.bin")
+        val multi = archive.copy(projects = listOf(project.copy(additionalFloorEntries = floors - 1)))
+        val assets = floors.values.associateWith { entry -> temporary.newFile().apply { writeText(entry) } }
+        val output = ByteArrayOutputStream()
+        BackupZip.write(output, multi, assets)
+        val decoded = BackupZip.read(ByteArrayInputStream(output.toByteArray()), temporary.newFolder())
+        assertEquals(multi, decoded.archive)
+        for ((_, entry) in floors) assertEquals(entry, decoded.images.getValue(entry).readText())
+        val map = project.toEntity(null).withFloorImages(floors)
+        assertEquals(floors, map.floorImages())
+        assertEquals(mapOf(0 to "images/1.bin"), map.withFloorImages(floors - 1).floorImages())
+    }
+
     @Test fun rejectsFutureVersionsAndInvalidCoordinatesBeforeRestoring() {
         assertThrows(IllegalArgumentException::class.java) { archive.copy(version = 2).validate() }
         assertThrows(IllegalArgumentException::class.java) {

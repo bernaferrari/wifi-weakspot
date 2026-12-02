@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.ru
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object RuSurveyStrings : SurveyStrings {
+    override val coverageKey = "Точки — замеры. Цветные области — оценка."
+    override val reusePositions = "Сохранить позиции замеров на новом плане?"
     override val horizontalPosition = "По горизонтали, слева"
     override val verticalPosition = "По вертикали, сверху"
     override val measureHere = "Измерить здесь"

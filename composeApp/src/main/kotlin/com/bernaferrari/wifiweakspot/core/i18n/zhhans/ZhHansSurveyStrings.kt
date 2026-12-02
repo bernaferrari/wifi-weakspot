@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.zhhans
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object ZhHansSurveyStrings : SurveyStrings {
+    override val coverageKey = "圆点代表实测位置，色块代表估算范围。"
+    override val reusePositions = "在新平面图上保留已有测量位置？"
     override val horizontalPosition = "横向位置，从左侧起"
     override val verticalPosition = "纵向位置，从顶部起"
     override val measureHere = "在此测量"

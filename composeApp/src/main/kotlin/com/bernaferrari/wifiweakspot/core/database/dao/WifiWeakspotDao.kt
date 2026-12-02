@@ -115,8 +115,8 @@ interface WifiWeakspotDao {
     @Query("SELECT COUNT(*) FROM speed_test_results")
     fun countSpeedTests(): Flow<Int>
 
-    @Query("SELECT * FROM speed_test_results WHERE ssid = :ssid AND serverName GLOB 'Router *' ORDER BY timestamp DESC, id DESC LIMIT 1")
-    fun getLatestRouterTest(ssid: String): Flow<SpeedTestResultEntity?>
+    @Query("SELECT * FROM speed_test_results WHERE networkKey = :networkKey AND serverName GLOB 'Router *' ORDER BY timestamp DESC, id DESC LIMIT 1")
+    fun getLatestRouterTest(networkKey: String): Flow<SpeedTestResultEntity?>
 
     @Query("UPDATE speed_test_results SET room = :room WHERE id = :id")
     suspend fun tagSpeedTest(id: Long, room: String?)

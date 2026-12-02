@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.fr
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object FrSurveyStrings : SurveyStrings {
+    override val coverageKey = "Les points sont mesurés. Les zones colorées sont estimées."
+    override val reusePositions = "Garder les positions des mesures sur le nouveau plan ?"
     override val horizontalPosition = "Horizontalement, depuis la gauche"
     override val verticalPosition = "Verticalement, depuis le haut"
     override val measureHere = "Mesurer ici"

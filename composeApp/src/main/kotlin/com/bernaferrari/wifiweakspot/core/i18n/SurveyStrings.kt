@@ -5,6 +5,8 @@ package com.bernaferrari.wifiweakspot.core.i18n
  * Generic actions (Back, Cancel, Save, Delete, Close) live in [CommonStrings].
  */
 interface SurveyStrings {
+    val coverageKey: String
+    val reusePositions: String
     val horizontalPosition: String
     val verticalPosition: String
     val measureHere: String

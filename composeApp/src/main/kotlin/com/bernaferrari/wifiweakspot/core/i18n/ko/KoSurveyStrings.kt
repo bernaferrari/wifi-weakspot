@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.ko
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object KoSurveyStrings : SurveyStrings {
+    override val coverageKey = "점은 측정값이며 색칠된 영역은 추정값입니다."
+    override val reusePositions = "새 도면에 기존 측정 위치를 유지할까요?"
     override val horizontalPosition = "왼쪽에서의 위치"
     override val verticalPosition = "위에서의 위치"
     override val measureHere = "여기서 측정"

@@ -83,7 +83,7 @@ class HistoryClearTest {
                 ))
                 dao.addSpeedTest(SpeedTestResultEntity(
                     timestamp = index.toLong(), downloadMbps = 1f, uploadMbps = 1f, pingMs = 1f,
-                    jitterMs = 1f, serverName = "Router Home", ssid = "Home"
+                    jitterMs = 1f, serverName = "Router Home", ssid = "Guest", networkKey = "Home"
                 ))
             }
             dao.insertToolResult(ToolResultEntity(

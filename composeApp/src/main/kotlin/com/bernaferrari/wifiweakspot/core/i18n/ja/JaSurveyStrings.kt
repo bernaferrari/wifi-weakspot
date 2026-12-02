@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.ja
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object JaSurveyStrings : SurveyStrings {
+    override val coverageKey = "点は実測値、色の付いた範囲は推定値です。"
+    override val reusePositions = "新しい間取り図でも測定位置を保持しますか？"
     override val horizontalPosition = "左からの位置"
     override val verticalPosition = "上からの位置"
     override val measureHere = "ここで測定"

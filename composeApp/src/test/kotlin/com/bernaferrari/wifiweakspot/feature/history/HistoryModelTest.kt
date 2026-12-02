@@ -30,7 +30,7 @@ class HistoryModelTest {
         WifiScanResultEntity(timestamp = time, ssid = ssid, bssid = bssid, rssi = rssi, frequency = freq, channelWidth = 80, security = "WPA2")
 
     private fun routerTest(time: Long, mbps: Float, ms: Float = 4f, rssi: Int? = -50) =
-        SpeedTestResultEntity(timestamp = time, downloadMbps = -1f, uploadMbps = mbps, pingMs = ms, jitterMs = 1f, serverName = "Router 192.168.1.1", rssi = rssi, ssid = "Home")
+        SpeedTestResultEntity(timestamp = time, downloadMbps = -1f, uploadMbps = mbps, pingMs = ms, jitterMs = 1f, serverName = "Router 192.168.1.1", rssi = rssi, ssid = "Home", networkKey = "home")
 
     @Test
     fun unchangedScansWithinAnHourShowOnce() {
@@ -98,10 +98,11 @@ class HistoryModelTest {
 
     @Test fun trendsNeverCompareUnrelatedNetworksOrUnverifiedSenderRates() {
         val home = routerTest(1, 900f, ms = 2f)
-        val office = routerTest(2, 20f, ms = 80f).copy(ssid = "Office")
+        val office = routerTest(2, 20f, ms = 80f).copy(networkKey = "office")
         val points = routerTests(listOf(home, office))
         assertEquals(1, points.size)
-        assertEquals("Office", points.single().networkName)
+        assertEquals("Home", points.single().networkName)
+        assertEquals(1, routerTests(listOf(home, office.copy(networkKey = null))).size)
         assertEquals(80f, points.single().responseMs)
         val entry = buildHistory(emptyList(), emptyList(), emptyList(), listOf(home)).single()
         assertTrue(entry.metrics.none { it.unit == "Mbps" })
@@ -111,7 +112,7 @@ class HistoryModelTest {
     fun nonFinitePingProducesNoResponseAndUnreliableVerdict() {
         listOf(Float.POSITIVE_INFINITY, Float.NaN).forEach { ms ->
             val test = SpeedTestResultEntity(timestamp = 1, downloadMbps = -1f, uploadMbps = -1f,
-                pingMs = ms, jitterMs = 1f, serverName = "Router 192.168.1.1", ssid = "Home")
+                pingMs = ms, jitterMs = 1f, serverName = "Router 192.168.1.1", ssid = "Home", networkKey = "home")
             val point = routerTests(listOf(test)).single()
             org.junit.Assert.assertNull(point.responseMs)
             assertEquals(LinkVerdict.Unreliable, point.verdict)

@@ -87,8 +87,8 @@ class InMemoryDao : WifiWeakspotDao {
     }
     override suspend fun trimSpeedHistory() = speed.update { it.sortedByDescending { row -> row.timestamp }.take(1000) }
     override fun countSpeedTests(): Flow<Int> = speed.map { it.size }
-    override fun getLatestRouterTest(ssid: String): Flow<SpeedTestResultEntity?> = speed.map { tests ->
-        tests.filter { it.ssid == ssid && it.serverName.startsWith("Router ") }.maxByOrNull { it.timestamp }
+    override fun getLatestRouterTest(networkKey: String): Flow<SpeedTestResultEntity?> = speed.map { tests ->
+        tests.filter { it.networkKey == networkKey && it.serverName.startsWith("Router ") }.maxByOrNull { it.timestamp }
     }
     override fun getSpeedTestHistory(): Flow<List<SpeedTestResultEntity>> = speed
     override suspend fun tagSpeedTest(id: Long, room: String?) =
@@ -165,7 +165,7 @@ private class SeedHistory {
         SpeedTestResultEntity(
             id = i + 1L, timestamp = ago(t.days, t.hours), downloadMbps = -1f, uploadMbps = t.mbps, pingMs = t.ms,
             jitterMs = t.jitter, serverName = router, rssi = t.rssi, frequencyMhz = SimulatedHome.Frequency,
-            ssid = SimulatedHome.Ssid, lossPercent = if (t.rssi < -70) 4f else 0f
+            networkKey = "wifi:${SimulatedHome.Bssid.lowercase()}", ssid = SimulatedHome.Ssid, lossPercent = if (t.rssi < -70) 4f else 0f
         )
     }.reversed()
 

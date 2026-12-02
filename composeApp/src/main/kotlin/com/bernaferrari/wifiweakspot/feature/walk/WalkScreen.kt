@@ -103,7 +103,6 @@ fun WalkScreen(
     val snackbar = remember { SnackbarHostState() }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var pinning by rememberSaveable { mutableStateOf(false) }
-    val platform: com.bernaferrari.wifiweakspot.core.platform.PlatformActions = org.koin.compose.koinInject()
     val quality = if (live.hasSignalMeasurement) SignalQuality.of(live.rssi) else null
     val currentStrings = strings
 
@@ -137,6 +136,7 @@ fun WalkScreen(
         lastQuality = quality
     }
 
+    val platform: com.bernaferrari.wifiweakspot.core.platform.PlatformActions = org.koin.compose.koinInject()
     val scrollBehavior = androidx.compose.material3.TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -145,15 +145,12 @@ fun WalkScreen(
             Surface(color = MaterialTheme.colorScheme.surface) {
                 // With a navigation rail there's no bottom bar to absorb the system gesture area.
                 Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-                    if (quality == null) FilledTonalButton(
-                        onClick = { platform.openWifiSettings() },
-                        shapes = ButtonDefaults.shapes()
-                    ) { Text(strings.common.openWifiSettings) }
-                    else RoomControls(
+                    RoomControls(
                         enabled = saving == null,
+                        connected = quality != null,
                         saving = saving != null,
                         onMap = { haptics.click(); onOpenFloorPlan() },
-                        onSave = { haptics.click(); pinning = true }
+                        onSave = { haptics.click(); if (quality == null) platform.openWifiSettings() else pinning = true }
                     )
                 }
             }
@@ -309,12 +306,11 @@ private fun FinderStage(rssi: Int?, height: androidx.compose.ui.unit.Dp) {
 }
 
 @Composable
-private fun RoomControls(enabled: Boolean, saving: Boolean, onMap: () -> Unit, onSave: () -> Unit) {
+private fun RoomControls(enabled: Boolean, connected: Boolean, saving: Boolean, onMap: () -> Unit, onSave: () -> Unit) {
     // Two ways to measure: a quick named reading, or the whole home on a map.
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         FilledTonalButton(
             onClick = onMap,
-            enabled = enabled,
             shapes = ButtonDefaults.shapes(),
             contentPadding = PaddingValues(horizontal = 12.dp),
             modifier = Modifier.weight(1f).heightIn(min = ButtonDefaults.MediumContainerHeight)
@@ -334,7 +330,7 @@ private fun RoomControls(enabled: Boolean, saving: Boolean, onMap: () -> Unit, o
             if (saving) androidx.compose.material3.LoadingIndicator(Modifier.size(24.dp))
             else Icon(Icons.Outlined.AddLocationAlt, null)
             Spacer(Modifier.width(8.dp))
-            Text(if (saving) strings.common.checking else strings.survey.saveRoom, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            Text(if (!connected) strings.common.openWifiSettings else if (saving) strings.common.checking else strings.survey.saveRoom, style = MaterialTheme.typography.titleMedium, maxLines = 1,
                 autoSize = androidx.compose.foundation.text.TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = MaterialTheme.typography.titleMedium.fontSize))
         }
     }

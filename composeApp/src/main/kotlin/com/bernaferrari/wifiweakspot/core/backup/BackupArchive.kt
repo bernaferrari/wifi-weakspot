@@ -33,8 +33,11 @@ data class BackupProject(
     val heightMeters: Float,
     val stepLengthMeters: Float,
     val mapTopBearingDegrees: Float,
-    val points: List<BackupPoint>
+    val points: List<BackupPoint>,
+    val additionalFloorEntries: Map<Int, String> = emptyMap()
 ) {
+    fun imageEntries() = additionalFloorEntries.values + listOfNotNull(imageEntry)
+
     fun toEntity(imagePath: String?) = SurveyProjectEntity(
         name = name, description = description, imagePath = imagePath,
         createdAt = createdAt, updatedAt = updatedAt, targetSsid = targetSsid, targetBssid = targetBssid,
@@ -67,7 +70,8 @@ internal fun BackupArchive.validate() {
     require(format == "wifiweakspot-backup" && version == 1) { "Unsupported backup format" }
     require(archiveId.matches(ArchiveIdRegex) && createdAt >= 0)
     require(projects.size <= 1_000 && roomReadings.size <= 50_000)
-    val imageEntries = projects.mapNotNull { it.imageEntry }
+    val imageEntries = projects.flatMap { it.imageEntries() }
+    require(imageEntries.size <= 1_000)
     require(imageEntries.distinct().size == imageEntries.size) { "Each map must own its image" }
     require(projects.sumOf { it.points.size.toLong() } <= 100_000)
     fun text(value: String?, limit: Int = 4_096) { require(value == null || value.length <= limit) }
@@ -78,7 +82,8 @@ internal fun BackupArchive.validate() {
         require(p.heightMeters.isFinite() && p.heightMeters > 0 && p.heightMeters <= 100_000)
         require(p.stepLengthMeters.isFinite() && p.stepLengthMeters > 0 && p.stepLengthMeters <= 100)
         require(p.mapTopBearingDegrees.isFinite())
-        require(p.imageEntry == null || p.imageEntry.matches(ImageEntryRegex))
+        require(p.additionalFloorEntries.keys.all { it >= 0 && it != 1 })
+        require(p.imageEntries().all { it.matches(ImageEntryRegex) })
         p.points.forEach { point ->
             require(point.x.isFinite() && point.x in 0f..1f && point.y.isFinite() && point.y in 0f..1f)
             require(point.rssi in -127..0 && point.floorId >= 0 && point.timestamp >= 0)

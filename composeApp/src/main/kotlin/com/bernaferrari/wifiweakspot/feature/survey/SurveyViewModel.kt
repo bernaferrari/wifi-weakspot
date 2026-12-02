@@ -53,8 +53,8 @@ class SurveyViewModel(
         if (id == null) flowOf(emptyList()) else dao.getPointsForProject(id)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     /** Floors that already hold readings, plus the one being viewed: what the floor buttons show. */
-    val floorsInUse = combine(projectPoints, _selectedFloor) { points, floor ->
-        (points.map { it.floorId } + floor + 1).distinct().sorted()
+    val floorsInUse = combine(projectPoints, _selectedFloor, currentProject) { points, floor, project ->
+        (points.map { it.floorId } + project?.floorImages().orEmpty().keys + floor + 1).distinct().sorted()
     }.stateIn(viewModelScope, SharingStarted.Eagerly, listOf(1))
     val projectPointCount = projectPoints.map { it.size }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
@@ -322,11 +322,13 @@ class SurveyViewModel(
         }
     }
 
-    fun setFloorplan(path: String?, onReplaced: (String?) -> Unit = {}) {
+    fun setFloorplan(path: String?, floor: Int = _selectedFloor.value, onReplaced: (String?) -> Unit = {}) {
         val project = currentProject.value ?: return
         mutateProject(project.id, SurveyMessage.CouldNotSaveChanges) { persisted ->
-            dao.updateSurveyProject(persisted.copy(imagePath = path, updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
-            onReplaced(persisted.imagePath)
+            val images = persisted.floorImages()
+            val updated = if (path == null) images - floor else images + (floor to path)
+            dao.updateSurveyProject(persisted.withFloorImages(updated).copy(updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()))
+            onReplaced(images[floor])
         }
     }
 
@@ -381,7 +383,7 @@ class SurveyViewModel(
     fun deleteProject(project: SurveyProjectEntity, onDeleted: (String?) -> Unit = {}) {
         mutateProject(project.id, SurveyMessage.CouldNotDeleteItem) { persisted ->
             dao.deleteProject(persisted) // Room's foreign key cascades to its points.
-            onDeleted(persisted.imagePath)
+            persisted.floorImages().values.forEach(onDeleted)
         }
     }
 

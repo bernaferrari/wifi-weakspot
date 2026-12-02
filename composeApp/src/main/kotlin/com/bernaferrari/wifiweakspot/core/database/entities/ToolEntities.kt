@@ -30,5 +30,6 @@ data class SpeedTestResultEntity(
     val ssid: String? = null,
     val lossPercent: Float? = null,
     /** Where the person said they were, such as "Office"; null when not tagged. */
-    val room: String? = null
+    val room: String? = null,
+    val networkKey: String? = null
 )

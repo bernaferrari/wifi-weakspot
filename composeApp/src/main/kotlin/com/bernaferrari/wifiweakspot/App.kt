@@ -239,13 +239,11 @@ private fun AppDestinations(
         }
         entry<com.bernaferrari.wifiweakspot.navigation.SpeedTestDestination>(metadata = push) { key ->
             Readable {
-                LocalNetworkContent(onBack = { navigation.pop(key) }) {
-                    LinkTestScreen(
-                        onBack = { navigation.pop(key) },
-                        onOpenInternetTest = { open(com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination) },
-                        onOpenHistory = { open(com.bernaferrari.wifiweakspot.navigation.HistoryDestination) }
-                    )
-                }
+                LinkTestScreen(
+                    onBack = { navigation.pop(key) },
+                    onOpenInternetTest = { open(com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination) },
+                    onOpenHistory = { open(com.bernaferrari.wifiweakspot.navigation.HistoryDestination) }
+                )
             }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.InternetSpeedDestination>(metadata = push) { key ->
@@ -256,8 +254,7 @@ private fun AppDestinations(
         }
         entry<com.bernaferrari.wifiweakspot.navigation.FloorPlanDestination>(metadata = push) { key ->
             Readable {
-                if (canScanWifi) SurveyScreen(onBack = { navigation.pop(key) })
-                else PermissionRequiredScreen(onRequestScanPermission, onOpenSettings) { navigation.pop(key) }
+                SurveyScreen(canScan = canScanWifi, requestScan = onRequestScanPermission, openSettings = onOpenSettings, onBack = { navigation.pop(key) })
             }
         }
         entry<com.bernaferrari.wifiweakspot.navigation.AboutDestination>(metadata = push) { key ->

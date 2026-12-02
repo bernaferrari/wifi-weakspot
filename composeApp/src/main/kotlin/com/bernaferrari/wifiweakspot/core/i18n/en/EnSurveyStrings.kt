@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.en
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object EnSurveyStrings : SurveyStrings {
+    override val coverageKey = "Dots are measured. Shading is estimated."
+    override val reusePositions = "Keep existing reading positions on the new plan?"
     override val horizontalPosition = "Across the map, from left"
     override val verticalPosition = "Down the map, from top"
     override val measureHere = "Measure here"

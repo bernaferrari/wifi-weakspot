@@ -21,7 +21,7 @@ internal object BackupZip {
 
     fun write(output: OutputStream, archive: BackupArchive, images: Map<String, File>) {
         archive.validate()
-        require(images.keys == archive.projects.mapNotNull { it.imageEntry }.toSet())
+        require(images.keys == archive.projects.flatMap { it.imageEntries() }.toSet())
         val manifest = backupJson.encodeToString(archive).encodeToByteArray()
         require(manifest.size <= MAX_METADATA_BYTES)
         var total = manifest.size.toLong()
@@ -76,7 +76,7 @@ internal object BackupZip {
         }
         val archive = backupJson.decodeFromString<BackupArchive>(requireNotNull(manifest).decodeToString())
         archive.validate()
-        require(images.keys == archive.projects.mapNotNull { it.imageEntry }.toSet()) { "Missing or unused images" }
+        require(images.keys == archive.projects.flatMap { it.imageEntries() }.toSet()) { "Missing or unused images" }
         return Decoded(archive, images)
     }
 

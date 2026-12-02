@@ -107,6 +107,22 @@ fun LinkTestScreen(
     viewModel: LinkTestViewModel = koinViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val gate: com.bernaferrari.wifiweakspot.core.permissions.PermissionGate = org.koin.compose.koinInject()
+    val permissions by gate.state.collectAsStateWithLifecycle()
+    var requesting by rememberSaveable { mutableStateOf(false) }
+    if (requesting && !permissions.localNetworkGranted) {
+        com.bernaferrari.wifiweakspot.LocalNetworkPermissionScreen { requesting = false }
+        return
+    }
+    val start = {
+        if (permissions.localNetworkGranted) viewModel.start() else requesting = true
+    }
+    LaunchedEffect(permissions.localNetworkGranted) {
+        if (requesting && permissions.localNetworkGranted) {
+            requesting = false
+            viewModel.start()
+        }
+    }
     val message by viewModel.message.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -165,7 +181,7 @@ fun LinkTestScreen(
                         when (val s = stage) {
                             LinkTestState.Idle, is LinkTestState.Failed -> StartButton(
                                 enabled = status.isConnected,
-                                onClick = { haptics.heavy(); viewModel.start() }
+                                onClick = { haptics.heavy(); start() }
                             )
                             is LinkTestState.Pinging -> ProgressStage(
                                 progress = s.progress,
@@ -198,7 +214,10 @@ fun LinkTestScreen(
                             Text(s.result.verdict.headline(strings), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             // One supporting line: how it compares with before, or what it means on a first run.
                             Text(
-                                if (history.size >= 2) com.bernaferrari.wifiweakspot.feature.history.trendInsight(history, strings) else s.result.verdict.explanation(strings),
+                                if (history.size >= 2 && history.last().timestamp == s.result.timestamp &&
+                                    status.bssid.equals(s.result.bssid, ignoreCase = true)
+                                ) com.bernaferrari.wifiweakspot.feature.history.trendInsight(history, strings)
+                                else s.result.verdict.explanation(strings),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center
@@ -207,7 +226,7 @@ fun LinkTestScreen(
                         ResultTiles(s.result, Modifier.padding(top = 8.dp))
                         if (s.result.savedId != null) RoomTagger(savedRooms, taggedRoom, onTag = { haptics.click(); viewModel.tagRoom(it) })
                         Button(
-                            onClick = { haptics.click(); viewModel.start() },
+                            onClick = { haptics.click(); start() },
                             shapes = ButtonDefaults.shapes(),
                             modifier = Modifier.fillMaxWidth().heightIn(min = ButtonDefaults.MediumContainerHeight)
                         ) { Text(strings.common.checkAgain, style = ButtonDefaults.textStyleFor(ButtonDefaults.MediumContainerHeight)) }

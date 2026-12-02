@@ -77,7 +77,9 @@ class CoverageFieldTest {
         val far = grid.at(0.95f, 0.95f).second
         assertTrue(near < grid.at(0.05f, 0.05f).second)
         assertTrue(middle < near)
-        assertTrue(far > 0f && far < 0.1f)
+        assertTrue(coverageOpacity(near) > 0f)
+        assertTrue(coverageOpacity(middle) < coverageOpacity(near))
+        assertEquals(0f, coverageOpacity(far), 0f)
     }
 
     @Test fun widePlansKeepReachRound() {

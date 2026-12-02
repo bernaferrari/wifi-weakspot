@@ -149,6 +149,20 @@ welcome_action = normalized(ready.get('text', '') or ready.get('content-desc', '
 if welcome_action != 'Home':
     click(welcome_action)
 find('Home')
+# A saved map remains readable without a radio connection or scan permission.
+adb('shell', 'svc', 'wifi', 'disable')
+try:
+    click('Rooms')
+    find('Open Wi-Fi settings')
+    click('Map your home')
+    find('QA survey')
+    find('1 reading', contains=True)
+    find('Dots are measured. Shading is estimated.')
+    screenshot('saved-map-offline')
+    back()
+    click('Home')
+finally:
+    adb('shell', 'svc', 'wifi', 'enable')
 scroll_to('Test a website')
 click('Test a website')
 find('Does it answer?')

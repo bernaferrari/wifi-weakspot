@@ -44,13 +44,13 @@ class AndroidBackupService(
                         connection.withTransaction(SQLiteTransactionType.DEFERRED) {
                             val points = dao.snapshotSurveyPoints().groupBy { it.projectId }
                             val owned = File(context.filesDir, "survey_floorplans").canonicalFile
-                            val exportedProjects = dao.snapshotSurveyProjects().mapIndexed { index, project ->
-                                val entry = project.imagePath?.let { path ->
+                            val exportedProjects = dao.snapshotSurveyProjects().map { project ->
+                                val entries = project.floorImages().mapValues { (_, path) ->
                                     val file = File(path).canonicalFile
                                     require(file.parentFile == owned && file.isFile) { "Floor plan unavailable" }
-                                    "images/$index.bin".also { images[it] = file }
+                                    "images/${images.size}.bin".also { images[it] = file }
                                 }
-                                project.backup(points[project.id].orEmpty(), entry)
+                                project.backup(points[project.id].orEmpty(), entries[1]).copy(additionalFloorEntries = entries - 1)
                             }
                             exportedProjects to dao.snapshotRoomReadings().map { it.toRoomReading() }
                         }
@@ -145,7 +145,9 @@ class AndroidBackupService(
                     database.useWriterConnection { connection ->
                         connection.withTransaction(SQLiteTransactionType.IMMEDIATE) {
                             archive.projects.forEach { project ->
-                                val id = dao.insertSurveyProject(project.toEntity(project.imageEntry?.let(paths::getValue)))
+                                val restored = project.toEntity(project.imageEntry?.let(paths::getValue))
+                                val floors = project.additionalFloorEntries.mapValues { paths.getValue(it.value) }
+                                val id = dao.insertSurveyProject(restored.withFloorImages(restored.floorImages() + floors))
                                 project.points.forEach { dao.insertSurveyPoint(it.toEntity(id)) }
                             }
                             dao.insertMissingRoomReadings(archive.roomReadings.map { it.toEntity() })

@@ -24,7 +24,6 @@ internal class CoverageGrid(val columns: Int, val rows: Int, val rssi: FloatArra
 
 // The tint falls halfway toward its minimum at 30% of the plan's shorter side.
 private const val HALF_REACH_DISTANCE = 0.30f
-private const val MIN_OVERLAY_ALPHA = 0.09f
 private const val MAX_OVERLAY_ALPHA = 0.62f
 
 /** A canonical field in physical map space. Rendering size must never change its predictions. */
@@ -84,6 +83,12 @@ internal fun coverageGrid(
     return CoverageGrid(columns, rows, rssi, reach)
 }
 
+/** Transparent beyond 30% of the shorter map side from the nearest measurement. */
+internal fun coverageOpacity(reach: Float): Float {
+    val strength = ((reach - 0.5f) * 2f).coerceIn(0f, 1f)
+    return MAX_OVERLAY_ALPHA * strength * strength * (3f - 2f * strength)
+}
+
 /** Paints the grid one pixel per cell; drawn scaled up with filtering it reads as a smooth field. */
 internal fun CoverageGrid.toBitmap(color: (Float) -> Color, checkActive: () -> Unit): ImageBitmap {
     val bitmap = ImageBitmap(columns, rows)
@@ -99,8 +104,7 @@ internal fun CoverageGrid.toBitmap(color: (Float) -> Color, checkActive: () -> U
             if (!value.isFinite()) continue
             val quarterDbm = (value * 4f).roundToInt()
             val tint = blendedColors.getOrPut(quarterDbm) { color(quarterDbm / 4f) }
-            val alpha = MIN_OVERLAY_ALPHA + (MAX_OVERLAY_ALPHA - MIN_OVERLAY_ALPHA) * reach[index]
-            paint.color = tint.copy(alpha = alpha)
+            paint.color = tint.copy(alpha = coverageOpacity(reach[index]))
             canvas.drawRect(i.toFloat(), j.toFloat(), i + 1f, j + 1f, paint)
         }
     }

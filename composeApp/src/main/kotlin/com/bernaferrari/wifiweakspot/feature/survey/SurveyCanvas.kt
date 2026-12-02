@@ -240,12 +240,13 @@ fun SurveyCanvas(
                 shownField?.let { drawImage(it, dstSize = dst, alpha = if (previousField == null) 1f else t, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
             }
 
-            // Small and quiet: the field carries the story, the dots just say "measured here".
+            // A two-tone outline keeps measured pins visible on both photos and estimates.
             points.forEach { point ->
                 val center = Offset(point.x * width, point.y * height)
                 val grow = if (point.id == growingId) t else 1f
-                drawCircle(color = pinHalo.copy(alpha = 0.85f), radius = 4.5.dp.toPx() * grow, center = center)
-                drawCircle(color = signalColor(point.rssi), radius = 3.dp.toPx() * grow, center = center)
+                drawCircle(color = colorScheme.onSurface, radius = 7.dp.toPx() * grow, center = center)
+                drawCircle(color = pinHalo, radius = 6.dp.toPx() * grow, center = center)
+                drawCircle(color = signalColor(point.rssi), radius = 4.dp.toPx() * grow, center = center)
                 if (point.id == selectedPointId) drawCircle(colorScheme.primary, radius = 12.dp.toPx(), center = center, style = Stroke(3.dp.toPx()))
             }
 

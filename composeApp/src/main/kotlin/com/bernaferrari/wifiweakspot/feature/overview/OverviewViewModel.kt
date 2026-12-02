@@ -35,9 +35,9 @@ class OverviewViewModel(
         )
 
     val latestSpeedTest: StateFlow<SpeedTestResultEntity?> = networkStatus
-        .map { status -> status.ssid.takeIf { status.isConnected } }
+        .map(::lanNetworkKey)
         .distinctUntilChanged()
-        .flatMapLatest { ssid -> if (ssid == null) flowOf(null) else dao.getLatestRouterTest(ssid) }
+        .flatMapLatest { key -> if (key == null) flowOf(null) else dao.getLatestRouterTest(key) }
         .catch { emit(null) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 

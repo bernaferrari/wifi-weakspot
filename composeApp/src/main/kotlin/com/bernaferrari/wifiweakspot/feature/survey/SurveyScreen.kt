@@ -48,6 +48,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SurveyScreen(
+    canScan: Boolean = true,
+    requestScan: () -> Unit = {},
+    openSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     viewModel: SurveyViewModel = koinViewModel()
@@ -123,7 +126,10 @@ fun SurveyScreen(
         }
     }
 
+    var confirmPhoto by remember(project?.id, selectedFloor) { mutableStateOf(false) }
+    var pickerFloor by rememberSaveable { mutableStateOf(1) }
     fun importFloorplan(destinationProjectId: Long?) {
+        pickerFloor = selectedFloor
         launchers.pickFloorplan(destinationProjectId ?: 0L)
     }
 
@@ -132,13 +138,24 @@ fun SurveyScreen(
         launchers.floorplanPick.collect { pick ->
             if (pick == null) return@collect
             val current = withTimeoutOrNull(2_000) { viewModel.currentProject.first { it != null } }
-            if (current?.id == pick.destinationId) viewModel.setFloorplan(pick.path, ::releaseOwnedFloorplan)
+            if (current?.id == pick.destinationId) viewModel.setFloorplan(pick.path, pickerFloor, ::releaseOwnedFloorplan)
             else platform.deleteOwnedFile(pick.path)
             launchers.consumeFloorplanPick()
         }
     }
 
     val floors by viewModel.floorsInUse.collectAsStateWithLifecycle()
+    val floorImage = project?.floorImages()?.get(selectedFloor)
+    var scanAccessRequested by rememberSaveable { mutableStateOf(false) }
+    fun chooseNetwork() {
+        if (canScan) {
+            showNetworks = true
+            viewModel.refreshNetworks()
+        } else scanAccessRequested = true
+    }
+    LaunchedEffect(canScan) {
+        if (canScan) scanAccessRequested = false
+    }
     val hasTarget = project?.targetBssid != null
     val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
     val shortLandscape = with(androidx.compose.ui.platform.LocalDensity.current) { window.width > window.height && window.height.toDp() < 480.dp }
@@ -156,7 +173,7 @@ fun SurveyScreen(
                 },
                 onUndo = viewModel::undoLastPoint,
                 onReadings = { showPoints = true },
-                onChooseNetwork = { showNetworks = true; viewModel.refreshNetworks() },
+                onChooseNetwork = ::chooseNetwork,
                 modifier = Modifier.fillMaxWidth()
             )
         SurveyPlacementControls(
@@ -165,7 +182,13 @@ fun SurveyScreen(
             enabled = hasTarget && !isSampling && !isUpdatingProject,
             canRename = !isSampling && !isUpdatingProject,
             onPositionChanged = { cursor = it; selectedPointId = null },
-            onMeasure = { selectedPoint?.let(viewModel::recheckPoint) ?: viewModel.addPoint(cursor.x, cursor.y) },
+            onMeasure = {
+                when {
+                    !canScan -> scanAccessRequested = true
+                    selectedPoint != null -> viewModel.recheckPoint(selectedPoint)
+                    else -> viewModel.addPoint(cursor.x, cursor.y)
+                }
+            },
             onRename = { renamingPoint = selectedPoint }
         )
         }
@@ -237,10 +260,10 @@ fun SurveyScreen(
                             }
                             DropdownMenuItem(text = { Text(strings.survey.createMap) }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { actionsExpanded = false; viewModel.createMap(defaultMapName) })
                             DropdownMenuItem(text = { Text(strings.common.rename) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { actionsExpanded = false; showRename = true })
-                            DropdownMenuItem(text = { Text(strings.survey.chooseWifi) }, leadingIcon = { Icon(Icons.Default.Router, null) }, onClick = { actionsExpanded = false; showNetworks = true; viewModel.refreshNetworks() })
+                            DropdownMenuItem(text = { Text(strings.survey.chooseWifi) }, leadingIcon = { Icon(Icons.Default.Router, null) }, onClick = { actionsExpanded = false; chooseNetwork() })
                             HorizontalDivider()
-                            DropdownMenuItem(text = { Text(if (project?.imagePath == null) strings.survey.usePlanPhoto else strings.survey.changePhoto) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = { actionsExpanded = false; importFloorplan(project?.id) })
-                            if (project?.imagePath != null) DropdownMenuItem(text = { Text(strings.survey.removePhoto) }, leadingIcon = { Icon(Icons.Default.HideImage, null) }, onClick = { actionsExpanded = false; viewModel.setFloorplan(null, ::releaseOwnedFloorplan) })
+                            DropdownMenuItem(text = { Text(if (floorImage == null) strings.survey.usePlanPhoto else strings.survey.changePhoto) }, leadingIcon = { Icon(Icons.Default.Image, null) }, onClick = { actionsExpanded = false; if (points.isEmpty()) importFloorplan(project?.id) else confirmPhoto = true })
+                            if (floorImage != null) DropdownMenuItem(text = { Text(strings.survey.removePhoto) }, leadingIcon = { Icon(Icons.Default.HideImage, null) }, onClick = { actionsExpanded = false; viewModel.setFloorplan(null, selectedFloor, ::releaseOwnedFloorplan) })
                             DropdownMenuItem(text = { Text(strings.survey.exportReadingsCsv) }, leadingIcon = { Icon(Icons.Default.IosShare, null) }, onClick = { actionsExpanded = false; viewModel.exportProject(exportChooserTitle) })
                             HorizontalDivider()
                             DropdownMenuItem(
@@ -296,11 +319,14 @@ fun SurveyScreen(
                     )
                     if (points.isNotEmpty()) SignalLegend()
                 }
+                if (points.isNotEmpty()) {
+                    Text(strings.survey.coverageKey, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
+                }
                 key(project?.id, selectedFloor) { SurveyCanvas(
                     points = points, onPointAdded = viewModel::addPoint,
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    canMeasure = !isSampling && !isUpdatingProject && hasTarget,
-                    livePosition = position.takeIf { isSampling }, imagePath = project?.imagePath,
+                    canMeasure = canScan && !isSampling && !isUpdatingProject && hasTarget,
+                    livePosition = position.takeIf { isSampling }, imagePath = floorImage,
                     expectedReadingMillis = expectedReadingMillis,
                     readingIsTimed = readingIsTimed,
                     widthMeters = project?.widthMeters ?: 10f,
@@ -317,6 +343,19 @@ fun SurveyScreen(
         }
     }
 
+    if (scanAccessRequested && !canScan) AlertDialog(
+        onDismissRequest = { scanAccessRequested = false },
+        title = { Text(strings.common.permissionScreenTitle) },
+        text = { Text(strings.analyze.scanPermissionBody) },
+        confirmButton = { TextButton(onClick = requestScan) { Text(strings.common.permissionAllowAccess) } },
+        dismissButton = { TextButton(onClick = openSettings) { Text(strings.common.openAppSettings) } }
+    )
+    if (confirmPhoto) AlertDialog(
+        onDismissRequest = { confirmPhoto = false },
+        title = { Text(strings.survey.reusePositions) },
+        confirmButton = { TextButton(onClick = { confirmPhoto = false; importFloorplan(project?.id) }) { Text(strings.survey.usePlanPhoto) } },
+        dismissButton = { TextButton(onClick = { confirmPhoto = false }) { Text(strings.common.cancel) } }
+    )
     deletingFloor?.let { floor ->
         val count = viewModel.floorReadingCount(floor)
         AlertDialog(

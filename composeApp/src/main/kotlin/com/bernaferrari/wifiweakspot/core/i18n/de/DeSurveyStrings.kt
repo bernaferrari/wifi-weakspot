@@ -3,6 +3,8 @@ package com.bernaferrari.wifiweakspot.core.i18n.de
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object DeSurveyStrings : SurveyStrings {
+    override val coverageKey = "Punkte sind Messungen. Farbflächen sind Schätzungen."
+    override val reusePositions = "Vorhandene Messpunkte auf dem neuen Plan beibehalten?"
     override val horizontalPosition = "Waagerecht, von links"
     override val verticalPosition = "Senkrecht, von oben"
     override val measureHere = "Hier messen"

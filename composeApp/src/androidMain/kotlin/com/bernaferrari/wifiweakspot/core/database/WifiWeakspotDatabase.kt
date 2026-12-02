@@ -15,7 +15,8 @@ import com.bernaferrari.wifiweakspot.core.database.entities.*
         BackupImportEntity::class,
         RoomReadingEntity::class
     ],
-    version = 8
+    version = 9,
+    autoMigrations = [AutoMigration(from = 8, to = 9)]
 )
 abstract class WifiWeakspotDatabase : RoomDatabase() {
     abstract fun dao(): WifiWeakspotDao
