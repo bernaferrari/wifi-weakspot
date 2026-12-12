@@ -3,6 +3,17 @@ package com.bernaferrari.wifiweakspot.core.i18n.ru
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object RuSurveyStrings : SurveyStrings {
+    override val planTooLarge = "Выберите план поменьше (до 20 МБ и 100 мегапикселей)."
+    override val planUnreadable = "Не удалось открыть план. Попробуйте другое изображение."
+    override val compareRooms = "Сравнить два последних замера"
+    override val differentAccessPoints = "Разные точки доступа"
+    override val compareMaps = "Сравнить карты"
+    override val matchLabels = "Выберите другую карту. На этом этаже дайте каждой точке одинаковое уникальное имя на обеих картах."
+    override val suggestSpot = "Предложить место для замера"
+    override val alternatePalette = "Сине-жёлтая карта"
+    override val signalScale = "Шкала сигнала"
+    override val signalScaleBody = "Процент показывает силу сигнала Wi-Fi на телефоне. Он не измеряет скорость интернета. Чем ближе значение в дБм к нулю, тем сильнее сигнал."
+    override val noEstimate = "Без цвета — нет оценки."
     override val coverageKey = "Точки — замеры. Цветные области — оценка."
     override val reusePositions = "Сохранить позиции замеров на новом плане?"
     override val horizontalPosition = "По горизонтали, слева"

@@ -3,6 +3,7 @@
 package com.bernaferrari.wifiweakspot.feature.survey
 
 import com.bernaferrari.wifiweakspot.core.i18n.strings
+import com.bernaferrari.wifiweakspot.core.platform.FloorplanPick
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.drawWithContent
@@ -48,10 +49,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun SurveyScreen(
+    modifier: Modifier = Modifier,
     canScan: Boolean = true,
     requestScan: () -> Unit = {},
     openSettings: () -> Unit = {},
-    modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     viewModel: SurveyViewModel = koinViewModel()
 ) {
@@ -59,6 +60,7 @@ fun SurveyScreen(
     val projects by viewModel.projects.collectAsStateWithLifecycle()
     val project by viewModel.currentProject.collectAsStateWithLifecycle()
     val points by viewModel.currentPoints.collectAsStateWithLifecycle()
+    val canUndo by viewModel.canUndo.collectAsStateWithLifecycle()
     val projectPointCount by viewModel.projectPointCount.collectAsStateWithLifecycle()
     val position by viewModel.currentPosition.collectAsStateWithLifecycle()
     val isSampling by viewModel.isSampling.collectAsStateWithLifecycle()
@@ -69,6 +71,12 @@ fun SurveyScreen(
     val selectedFloor by viewModel.selectedFloor.collectAsStateWithLifecycle()
     var selectedPointId by remember(project?.id, selectedFloor) { mutableStateOf<Long?>(null) }
     var cursor by remember(project?.id, selectedFloor) { mutableStateOf(SurveyPosition(0.5f, 0.5f)) }
+    var focusRequest by remember(project?.id, selectedFloor) { mutableIntStateOf(0) }
+    fun focus(position: SurveyPosition, pointId: Long? = null) {
+        selectedPointId = pointId
+        cursor = position
+        focusRequest++
+    }
     val selectedPoint = points.find { it.id == selectedPointId }
         ?: points.lastOrNull { it.x == cursor.x && it.y == cursor.y }
     var renamingPoint by remember { mutableStateOf<com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity?>(null) }
@@ -85,6 +93,9 @@ fun SurveyScreen(
     }
     val snackbar = remember { SnackbarHostState() }
     val reduceMotion = com.bernaferrari.wifiweakspot.core.designsystem.LocalReduceMotion.current
+    var blueYellow by rememberSaveable { mutableStateOf(false) }
+    var comparing by remember(project?.id, selectedFloor) { mutableStateOf(false) }
+    var suggestion by remember(project?.id, selectedFloor) { mutableStateOf<SurveyPosition?>(null) }
     var showRename by rememberSaveable { mutableStateOf(false) }
     var showNetworks by remember { mutableStateOf(false) }
     var showPoints by remember { mutableStateOf(false) }
@@ -127,7 +138,7 @@ fun SurveyScreen(
     }
 
     var confirmPhoto by remember(project?.id, selectedFloor) { mutableStateOf(false) }
-    var pickerFloor by rememberSaveable { mutableStateOf(1) }
+    var pickerFloor by rememberSaveable { mutableIntStateOf(1) }
     fun importFloorplan(destinationProjectId: Long?) {
         pickerFloor = selectedFloor
         launchers.pickFloorplan(destinationProjectId ?: 0L)
@@ -136,10 +147,20 @@ fun SurveyScreen(
     // After recreation, the picker result can arrive before Room loads the current map.
     LaunchedEffect(launchers, viewModel) {
         launchers.floorplanPick.collect { pick ->
-            if (pick == null) return@collect
-            val current = withTimeoutOrNull(2_000) { viewModel.currentProject.first { it != null } }
-            if (current?.id == pick.destinationId) viewModel.setFloorplan(pick.path, pickerFloor, ::releaseOwnedFloorplan)
-            else platform.deleteOwnedFile(pick.path)
+            when (pick) {
+                null -> return@collect
+                FloorplanPick.TooLarge -> viewModel.reportMessage(currentStrings.survey.planTooLarge)
+                FloorplanPick.Unreadable -> viewModel.reportMessage(currentStrings.survey.planUnreadable)
+                is FloorplanPick.Ready -> {
+                    val current = withTimeoutOrNull(2_000) { viewModel.currentProject.first { it != null } }
+                    if (current?.id == pick.destinationId) {
+                        viewModel.setFloorplan(pick.path, pickerFloor, ::releaseOwnedFloorplan)
+                    } else {
+                        platform.deleteOwnedFile(pick.path)
+                        viewModel.reportMessage(currentStrings.common.couldNotSaveChanges)
+                    }
+                }
+            }
             launchers.consumeFloorplanPick()
         }
     }
@@ -162,7 +183,7 @@ fun SurveyScreen(
     val controls: @Composable (Modifier) -> Unit = { controlsModifier ->
         Column(controlsModifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SurveyToolbar(
-                canUndo = points.isNotEmpty() && !isSampling && !isUpdatingProject,
+                canUndo = canUndo && !isSampling && !isUpdatingProject,
                 hasTarget = hasTarget,
                 // One instruction at a time; the map itself shows the result.
                 status = when {
@@ -181,7 +202,7 @@ fun SurveyScreen(
             selectedPoint = selectedPoint,
             enabled = hasTarget && !isSampling && !isUpdatingProject,
             canRename = !isSampling && !isUpdatingProject,
-            onPositionChanged = { cursor = it; selectedPointId = null },
+            onPositionChanged = { focus(it) },
             onMeasure = {
                 when {
                     !canScan -> scanAccessRequested = true
@@ -258,6 +279,23 @@ fun SurveyScreen(
                                 }
                                 HorizontalDivider()
                             }
+                            if (projects.size > 1 && points.isNotEmpty()) {
+                                DropdownMenuItem(text = { Text(strings.survey.compareMaps) },
+                                    leadingIcon = { Icon(Icons.Default.Compare, null) },
+                                    onClick = { actionsExpanded = false; comparing = true })
+                            }
+                            suggestion?.let { spot ->
+                                DropdownMenuItem(text = { Text(strings.survey.suggestSpot) },
+                                    enabled = !isSampling,
+                                    leadingIcon = { Icon(Icons.Default.NearMe, null) },
+                                    onClick = {
+                                        actionsExpanded = false
+                                        focus(spot)
+                                    })
+                            }
+                            DropdownMenuItem(text = { Text(strings.survey.alternatePalette) },
+                                leadingIcon = { Checkbox(checked = blueYellow, onCheckedChange = null) },
+                                onClick = { blueYellow = !blueYellow; actionsExpanded = false })
                             DropdownMenuItem(text = { Text(strings.survey.createMap) }, leadingIcon = { Icon(Icons.Default.Add, null) }, onClick = { actionsExpanded = false; viewModel.createMap(defaultMapName) })
                             DropdownMenuItem(text = { Text(strings.common.rename) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { actionsExpanded = false; showRename = true })
                             DropdownMenuItem(text = { Text(strings.survey.chooseWifi) }, leadingIcon = { Icon(Icons.Default.Router, null) }, onClick = { actionsExpanded = false; chooseNetwork() })
@@ -317,12 +355,13 @@ fun SurveyScreen(
                         onSelect = viewModel::setFloor,
                         enabled = !isUpdatingProject
                     )
-                    if (points.isNotEmpty()) SignalLegend()
+                    if (points.isNotEmpty()) SignalLegend(blueYellow)
                 }
                 if (points.isNotEmpty()) {
-                    Text(strings.survey.coverageKey, Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
+                    Text("${strings.survey.coverageKey} ${strings.survey.noEstimate}", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.labelMedium)
                 }
                 key(project?.id, selectedFloor) { SurveyCanvas(
+                    blueYellow = blueYellow, onSuggestion = { suggestion = it },
                     points = points, onPointAdded = viewModel::addPoint,
                     modifier = Modifier.fillMaxWidth().weight(1f),
                     canMeasure = canScan && !isSampling && !isUpdatingProject && hasTarget,
@@ -331,7 +370,7 @@ fun SurveyScreen(
                     readingIsTimed = readingIsTimed,
                     widthMeters = project?.widthMeters ?: 10f,
                     heightMeters = project?.heightMeters ?: 10f,
-                    cursor = cursor, selectedPointId = selectedPoint?.id,
+                    cursor = cursor, selectedPointId = selectedPoint?.id, focusRequest = focusRequest,
                     onPositionChanged = { cursor = it },
                     onPointSelected = { selectedPointId = it },
                     onPointRecheck = { id -> points.find { it.id == id }?.let(viewModel::recheckPoint) }
@@ -408,6 +447,9 @@ fun SurveyScreen(
             viewModel.renamePoint(point, it); renamingPoint = null
         })
     }
+    if (comparing) project?.let {
+        SurveyComparison(viewModel, projects, it, points, selectedFloor) { comparing = false }
+    }
     if (showPoints) ModalBottomSheet(onDismissRequest = { showPoints = false }, sheetState = androidx.compose.material3.rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden, enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded))) {
         val ranked = points.sortedBy { it.rssi }
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -429,8 +471,7 @@ fun SurveyScreen(
                     shape = com.bernaferrari.wifiweakspot.core.designsystem.component.segmentedShape(index, ranked.size, outer = 20.dp, inner = 4.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = (if (reduceMotion) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().animateItem()).clickable {
-                        selectedPointId = point.id
-                        cursor = SurveyPosition(point.x, point.y)
+                        focus(SurveyPosition(point.x, point.y), point.id)
                         showPoints = false
                     }
                 ) {
@@ -518,10 +559,13 @@ private fun FloorButtons(floors: List<Int>, selected: Int, onSelect: (Int) -> Un
 
 /** The legend uses the same blend and fixed dBm thresholds as the coverage field. */
 @Composable
-private fun SignalLegend() {
+private fun SignalLegend(blueYellow: Boolean) {
     val scheme = MaterialTheme.colorScheme
     val heat = com.bernaferrari.wifiweakspot.core.designsystem.signalHeatColors()
-    val colors = remember(heat) { signalGradient(heat).let { blend -> (0..12).map { blend(-90f + it * 40f / 12f) } } }
+    val colors = remember(heat, blueYellow) {
+        val blend = if (blueYellow) ::blueYellowSignal else signalGradient(heat)
+        (0..12).map { blend(-90f + it * 40f / 12f) }
+    }
     Surface(shape = com.bernaferrari.wifiweakspot.core.designsystem.WifiWeakspotShapes.full, color = scheme.surfaceContainerHigh.copy(alpha = 0.92f)) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(strings.analyze.axisWeak, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)

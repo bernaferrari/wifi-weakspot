@@ -5,6 +5,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CoverageFieldTest {
+    @Test fun zoomedCursorIsCenteredOrClampedToTheEdge() {
+        assertEquals(250f, focusAxis(0.25f, 1000f, 300f), 0.001f)
+        assertEquals(-350f, focusAxis(0.9f, 1000f, 300f), 0.001f)
+        assertEquals(350f, focusAxis(0f, 1000f, 300f), 0.001f)
+        assertEquals(0f, focusAxis(0.8f, 200f, 300f), 0.001f)
+    }
+
+    @Test fun comparisonDistinguishesMeshNodesAndHandlesHiddenNames() {
+        val first = comparisonTarget("Home", "AA:BB:CC:00:11:22", "?")
+        val second = comparisonTarget("Home", "DD:EE:FF:00:11:22", "?")
+        assertTrue(first != second)
+        assertEquals("aa:bb:cc:00:11:22", comparisonTarget("", "AA:BB:CC:00:11:22", "?"))
+        assertEquals("?", comparisonTarget(null, null, "?"))
+    }
+
     @Test fun configuredPhysicalDistancesDetermineSignalWeights() {
         // A 20 × 10 m map: .1 across and .2 down are both two metres.
         val grid = coverageGridForMap(listOf(
@@ -101,5 +116,27 @@ class CoverageFieldTest {
             4, 1, 0.25f, 0.75f, -60, "Home", "radio", timestamp = 1)
         assertEquals(point, nearestSurveyPoint(listOf(point), 52f, 77f, 200f, 100f, 24f))
         assertEquals(null, nearestSurveyPoint(listOf(point), 190f, 10f, 200f, 100f, 24f))
+    }
+
+    @Test fun suggestionUsesOnlyGapsInCoverageAndStaysInsideThePlan() {
+        assertEquals(null, coverageGrid(emptyList(), 1f).suggestPosition())
+        val grid = coverageGrid(listOf(PlanReading(0.1f, 0.1f, -60)), 1f)
+        val next = requireNotNull(grid.suggestPosition())
+        assertTrue(next.x in 0.8f..0.9f && next.y in 0.8f..0.9f)
+        assertEquals(0f, coverageOpacity(grid.at(next.x, next.y).second), 0f)
+        val dense = (0..4).flatMap { x -> (0..4).map { y -> PlanReading(x / 4f, y / 4f, -60) } }
+        assertEquals(null, coverageGrid(dense, 1f).suggestPosition())
+    }
+
+    @Test fun comparesOnlyUnambiguousNamesOnTheSelectedFloor() {
+        val desk = com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity(
+            1, 1, 0.2f, 0.3f, -70, "Home", "ap", 1, 1, "Desk"
+        )
+        val newer = desk.copy(projectId = 2, rssi = -58, label = "desk")
+        val baseline = listOf(desk, desk.copy(floorId = 2), desk.copy(label = null))
+        assertEquals(listOf(PointComparison("desk", -70, -58)), compareFloor(baseline, listOf(newer), 1))
+        assertTrue(compareFloor(baseline + desk, listOf(newer), 1).isEmpty())
+        assertTrue(compareFloor(baseline, listOf(newer, newer), 1).isEmpty())
+        assertTrue(compareFloor(baseline, listOf(newer), 2).isEmpty())
     }
 }

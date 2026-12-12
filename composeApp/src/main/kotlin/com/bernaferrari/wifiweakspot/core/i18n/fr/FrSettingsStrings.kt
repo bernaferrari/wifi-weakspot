@@ -11,6 +11,7 @@ object FrSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Choisissez une sauvegarde WiFi Weakspot. Les cartes sont ajoutées sous forme de copies et les mesures existantes sont conservées. Votre travail actuel ne sera pas remplacé."
     override val backupSaved = "Sauvegarde enregistrée."
     override val backupRestored = "Sauvegarde restaurée."
+    override val legacyRestoreWarning = "Une ancienne version a restauré cette sauvegarde. Une nouvelle restauration ajoutera une copie de chaque carte, y compris celles que vous avez encore. Les mesures actuelles seront conservées."
     override val backupAlreadyRestored = "Cette sauvegarde a déjà été restaurée."
     override val backupExportFailed = "Impossible d’enregistrer la sauvegarde. Vérifiez l’espace libre et réessayez."
     override val backupRestoreFailed = "La restauration n’a pas pu se terminer. Vérifiez le fichier et l’espace libre, puis réessayez avec le même fichier."

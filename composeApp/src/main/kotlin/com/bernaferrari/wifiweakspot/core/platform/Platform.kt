@@ -48,8 +48,12 @@ interface PlatformTheme {
     fun systemReducedMotion(): Boolean
 }
 
-/** A photo picked for the map with id [destinationId], already copied to the app-owned [path]. */
-data class FloorplanPick(val destinationId: Long, val path: String)
+/** A completed import or a recoverable error. Cancelling the picker delivers neither. */
+sealed interface FloorplanPick {
+    data class Ready(val destinationId: Long, val path: String) : FloorplanPick
+    data object TooLarge : FloorplanPick
+    data object Unreadable : FloorplanPick
+}
 
 /** Launchers that need the host screen (Android activity results). */
 class PermissionLaunchers(

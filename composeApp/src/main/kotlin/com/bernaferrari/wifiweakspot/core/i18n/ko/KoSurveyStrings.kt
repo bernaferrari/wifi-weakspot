@@ -3,6 +3,17 @@ package com.bernaferrari.wifiweakspot.core.i18n.ko
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object KoSurveyStrings : SurveyStrings {
+    override val planTooLarge = "더 작은 평면도를 선택하세요(최대 20MB 및 1억 화소)."
+    override val planUnreadable = "평면도를 열 수 없습니다. 다른 이미지를 사용해 보세요."
+    override val compareRooms = "최근 두 측정값 비교"
+    override val differentAccessPoints = "서로 다른 액세스 포인트"
+    override val compareMaps = "지도 비교"
+    override val matchLabels = "다른 지도를 선택하세요. 두 지도의 이 층에서 각 위치에 동일한 고유 이름을 지정하세요."
+    override val suggestSpot = "측정하지 않은 위치 추천"
+    override val alternatePalette = "파란색과 노란색 지도"
+    override val signalScale = "신호 척도"
+    override val signalScaleBody = "백분율은 휴대전화에서 수신한 Wi-Fi 신호 세기를 나타냅니다. 인터넷 속도는 측정하지 않습니다. dBm 값이 0에 가까울수록 신호가 강합니다."
+    override val noEstimate = "색이 없는 영역은 추정값이 없습니다."
     override val coverageKey = "점은 측정값이며 색칠된 영역은 추정값입니다."
     override val reusePositions = "새 도면에 기존 측정 위치를 유지할까요?"
     override val horizontalPosition = "왼쪽에서의 위치"

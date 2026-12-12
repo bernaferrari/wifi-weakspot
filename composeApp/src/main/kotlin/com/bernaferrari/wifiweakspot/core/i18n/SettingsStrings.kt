@@ -11,6 +11,7 @@ interface SettingsStrings {
     val restoreBackupExplanation: String
     val backupSaved: String
     val backupRestored: String
+    val legacyRestoreWarning: String
     val backupAlreadyRestored: String
     val backupExportFailed: String
     val backupRestoreFailed: String

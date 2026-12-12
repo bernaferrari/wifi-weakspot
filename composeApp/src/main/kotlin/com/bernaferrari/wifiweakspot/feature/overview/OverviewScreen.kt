@@ -23,6 +23,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocationOn
@@ -255,6 +260,26 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
     val scheme = MaterialTheme.colorScheme
     val common = strings.common
     val s = strings.analyze
+    var showScale by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showScale && quality != null) {
+        AlertDialog(
+            onDismissRequest = { showScale = false },
+            title = { Text(strings.survey.signalScale) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(strings.survey.signalScaleBody)
+                    Text("${SignalQuality.percentage(status.rssi)}% · ${status.rssi} dBm", style = MaterialTheme.typography.titleLarge)
+                    Text(quality.explanation(strings))
+                    SignalQuality.entries.forEachIndexed { index, level ->
+                        val low = SignalQuality.percentage(level.minRssi)
+                        val high = SignalQuality.entries.getOrNull(index - 1)?.let { SignalQuality.percentage(it.minRssi) - 1 } ?: 100
+                        Text("$low–$high% · ${level.label(strings)}", color = if (quality == level) scheme.primary else scheme.onSurface)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showScale = false }) { Text(common.close) } }
+        )
+    }
     // Tapping the live card opens everything about this connection, like any network in the list.
     Card(
         onClick = onClick,
@@ -264,7 +289,7 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
     ) {
         Column(Modifier.fillMaxWidth().padding(24.dp)) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val badgeSize = if (maxWidth < 300.dp) 88.dp else 116.dp
+                val badgeSize = if (maxWidth < 300.dp) 72.dp else 100.dp
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     // The same Wi-Fi symbol and quality colors as the network and room lists.
                     if (quality != null) {
@@ -310,6 +335,11 @@ private fun ConnectionHero(status: NetworkStatus, wifiEnabled: Boolean, onOpenWi
                                     style = MaterialTheme.typography.labelLarge
                                 )
                             }
+                        }
+                    }
+                    if (quality != null) {
+                        IconButton(onClick = { showScale = true }, modifier = Modifier.align(Alignment.Top)) {
+                            Icon(Icons.Rounded.Info, strings.survey.signalScale, tint = scheme.onSurfaceVariant)
                         }
                     }
                 }

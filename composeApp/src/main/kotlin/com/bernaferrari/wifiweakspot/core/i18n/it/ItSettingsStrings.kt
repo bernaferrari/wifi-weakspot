@@ -11,6 +11,7 @@ object ItSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Scegli un backup di WiFi Weakspot. Le mappe vengono aggiunte come copie e le misurazioni esistenti vengono conservate. Il lavoro attuale non verrà sostituito."
     override val backupSaved = "Backup salvato."
     override val backupRestored = "Backup ripristinato."
+    override val legacyRestoreWarning = "Una versione precedente ha ripristinato questo backup. Un nuovo ripristino aggiungerà una copia di ogni mappa, anche di quelle ancora presenti. Le misurazioni esistenti verranno conservate."
     override val backupAlreadyRestored = "Questo backup è già stato ripristinato."
     override val backupExportFailed = "Impossibile salvare il backup. Controlla lo spazio libero e riprova."
     override val backupRestoreFailed = "Impossibile completare il ripristino. Controlla il file e lo spazio libero, poi riprova con lo stesso file."

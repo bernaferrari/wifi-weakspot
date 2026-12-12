@@ -20,7 +20,9 @@ data class LinkTestResult(
     val latency: RouterLatency, val verdict: LinkVerdict,
     val txLinkMbps: Int, val rxLinkMbps: Int, val rssi: Int, val frequency: Int,
     val gateway: String, val ssid: String, val bssid: String, val timestamp: Long,
-    val savedId: Long? = null
+    val savedId: Long? = null,
+    // Diagnostic row IDs are local to one install. Room IDs travel in backups.
+    val readingId: String = com.bernaferrari.wifiweakspot.core.util.randomId()
 )
 
 enum class LinkTestError { ConnectFirst, CheckStopped }
@@ -42,10 +44,6 @@ class LinkTestViewModel(
 ) : ViewModel() {
     val status = networkStatusRepository.getCurrentNetworkStatus(refreshIntervalMs = 1_000)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetworkStatus.Disconnected)
-    val savedRooms = combine(rooms.readings, status) { readings, current ->
-        readings.forNetwork(current.ssid, current.bssid).sortedByDescending { it.timestamp }
-            .distinctBy { it.name.lowercase() }.map { it.name }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _taggedRoom = MutableStateFlow<String?>(null)
     val taggedRoom = _taggedRoom.asStateFlow()
     private val _message = MutableStateFlow<LinkTestMessage?>(null)
@@ -56,6 +54,11 @@ class LinkTestViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private val _state = MutableStateFlow<LinkTestState>(LinkTestState.Idle)
     val state = _state.asStateFlow()
+    val savedRooms = combine(rooms.readings, state) { readings, stage ->
+        val result = (stage as? LinkTestState.Done)?.result ?: return@combine emptyList()
+        readings.forNetwork(result.ssid, result.bssid).sortedByDescending { it.timestamp }
+            .distinctBy { it.name.lowercase() }.map { it.name }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     private var job: Job? = null
     private var tagging = false
 
@@ -71,7 +74,7 @@ class LinkTestViewModel(
                 dao.tagSpeedTest(savedId, room)
                 if (result.rssi in -100..-1 && roomNetworkKey(result.ssid, result.bssid) != null) {
                     rooms.save(RoomReading(
-                        id = "router-result-$savedId", name = room, averageRssi = result.rssi, minRssi = result.rssi,
+                        id = result.readingId, name = room, averageRssi = result.rssi, minRssi = result.rssi,
                         linkSpeedMbps = result.txLinkMbps, frequencyMhz = result.frequency,
                         ssid = result.ssid, bssid = result.bssid, samples = 1, timestamp = result.timestamp,
                         routerMs = result.latency.medianMs.takeIf { it.isFinite() }

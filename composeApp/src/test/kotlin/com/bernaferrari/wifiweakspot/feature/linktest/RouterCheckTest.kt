@@ -49,6 +49,12 @@ class RouterCheckTest {
             runCurrent()
             model.tagRoom("Bedroom")
             runCurrent()
+            model.tagRoom("Desk")
+            runCurrent()
+            val tagged = mutableListOf<RoomReading>()
+            coVerify(exactly = 2) { rooms.save(capture(tagged)) }
+            assertEquals(tagged.first().id, tagged.last().id)
+            assertNotEquals("router-result-42", tagged.first().id)
             coVerify { dao.tagSpeedTest(42L, "Bedroom") }
             coVerify { rooms.save(match { it.ssid == "Home" && it.bssid == "ap-Home" && it.speedMbps == null }) }
         } finally { backgroundScope.cancel(); ownedModel?.viewModelScope?.cancel(); runCurrent(); Dispatchers.resetMain() }

@@ -75,4 +75,31 @@ class WalkTrustTest {
             assertEquals(WalkMessage.CouldNotSaveStableReading, model.message.value)
         } finally { backgroundScope.cancel(); ownedModel?.viewModelScope?.cancel(); runCurrent(); Dispatchers.resetMain() }
     }
+
+    @Test fun deletingLastRoomOnAnotherNetworkReturnsToLiveWifi() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = RoomCheckRepository(com.bernaferrari.wifiweakspot.core.database.RoomReadingDaoFake().dao)
+        val link = mockk<NetworkStatusRepository>()
+        every { link.getCurrentNetworkStatus(any()) } returns MutableStateFlow(connection())
+        val model = WalkViewModel(link, repo)
+        try {
+            val room = RoomReading("1", "Desk", -60, -61, 100, 5180, "Office", "ap", 4, 1)
+            repo.save(room)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { model.spots.collect() }
+            runCurrent()
+            model.selectNetwork(room.networkKey)
+            runCurrent()
+            assertEquals(room, model.spots.value.best)
+            model.deleteSpot(room)
+            runCurrent()
+            assertEquals(roomNetworkKey("Home", "home-ap"), model.selectedNetwork.value)
+            model.saveSpot("Kitchen")
+            assertEquals("Kitchen", model.saving.value)
+        } finally {
+            backgroundScope.cancel()
+            model.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
 }

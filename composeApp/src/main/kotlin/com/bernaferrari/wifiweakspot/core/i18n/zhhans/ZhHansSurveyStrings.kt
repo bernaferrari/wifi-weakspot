@@ -3,6 +3,17 @@ package com.bernaferrari.wifiweakspot.core.i18n.zhhans
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object ZhHansSurveyStrings : SurveyStrings {
+    override val planTooLarge = "请选择较小的平面图（不超过 20 MB 和 1 亿像素）。"
+    override val planUnreadable = "无法打开此平面图。请尝试其他图片。"
+    override val compareRooms = "比较最近两次测量"
+    override val differentAccessPoints = "接入点不同"
+    override val compareMaps = "比较地图"
+    override val matchLabels = "请选择另一张地图。在两张地图的这一层，为每个位置指定相同且不重复的名称。"
+    override val suggestSpot = "建议未测量的位置"
+    override val alternatePalette = "蓝黄配色地图"
+    override val signalScale = "信号刻度"
+    override val signalScaleBody = "百分比表示手机接收到的 Wi-Fi 信号强度，并不代表网速。dBm 数值越接近零，信号越强。"
+    override val noEstimate = "未着色区域没有估算值。"
     override val coverageKey = "圆点代表实测位置，色块代表估算范围。"
     override val reusePositions = "在新平面图上保留已有测量位置？"
     override val horizontalPosition = "横向位置，从左侧起"

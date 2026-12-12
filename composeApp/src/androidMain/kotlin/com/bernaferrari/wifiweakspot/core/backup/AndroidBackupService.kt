@@ -15,6 +15,7 @@ import com.bernaferrari.wifiweakspot.core.database.entities.toRoomReading
 import com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository
 import java.io.File
 import java.util.UUID
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -112,7 +113,7 @@ class AndroidBackupService(
         override fun discard() { file.delete() }
     }
 
-    override suspend fun restoreFrom(source: String): RestoreResult = withContext(Dispatchers.IO) {
+    override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean): RestoreResult = withContext(Dispatchers.IO) {
         mutex.withLock {
             pruneStaleTemporaryFiles()
             rooms.migrateLegacyIfNeeded()
@@ -125,15 +126,24 @@ class AndroidBackupService(
                     BackupZip.read(it, staging)
                 } ?: error("Backup source unavailable")
                 val archive = decoded.archive
-                if (dao.getBackupImport(archive.archiveId) != null) return@withLock RestoreResult.AlreadyRestored
-                decoded.images.values.forEach { file ->
+                val previous = dao.getBackupImport(archive.archiveId)
+                val priorIds = previous?.projectIdsJson?.let { Json.decodeFromString<List<Long>>(it) }
+                if (previous != null && priorIds == null && archive.projects.isNotEmpty() && !confirmLegacyCopies) {
+                    return@withLock RestoreResult.ConfirmLegacyCopies
+                }
+                require(priorIds == null || priorIds.size == archive.projects.size)
+                val existingIds = dao.snapshotSurveyProjects().mapTo(mutableSetOf()) { it.id }
+                val missing = archive.projects.indices.filter { priorIds?.get(it) !in existingIds }
+                val needed = missing.flatMap { archive.projects[it].imageEntries() }.toSet()
+                val images = decoded.images.filterKeys { it in needed }
+                images.values.forEach { file ->
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeFile(file.absolutePath, bounds)
                     require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Invalid floor plan" }
                     require(bounds.outWidth.toLong() * bounds.outHeight <= 100_000_000) { "Floor plan too large" }
                 }
                 val folder = File(context.filesDir, "survey_floorplans").apply { check(isDirectory || mkdirs()) }
-                val paths = decoded.images.mapValues { (_, staged) ->
+                val paths = images.mapValues { (_, staged) ->
                     val file = File(folder, "restored-${UUID.randomUUID()}.bin")
                     ownedImages += file
                     staged.copyTo(file)
@@ -141,22 +151,49 @@ class AndroidBackupService(
                 }
                 // NonCancellable keeps cancellation from deleting files after a successful commit.
                 currentCoroutineContext().ensureActive()
-                withContext(NonCancellable) {
-                    database.useWriterConnection { connection ->
+                val changed = withContext(NonCancellable) {
+                    val inserted = database.useWriterConnection { connection ->
                         connection.withTransaction(SQLiteTransactionType.IMMEDIATE) {
-                            archive.projects.forEach { project ->
+                            val projectIds = priorIds?.toMutableList() ?: MutableList(archive.projects.size) { 0L }
+                            for (index in missing) {
+                                val project = archive.projects[index]
                                 val restored = project.toEntity(project.imageEntry?.let(paths::getValue))
                                 val floors = project.additionalFloorEntries.mapValues { paths.getValue(it.value) }
                                 val id = dao.insertSurveyProject(restored.withFloorImages(restored.floorImages() + floors))
+                                projectIds[index] = id
                                 project.points.forEach { dao.insertSurveyPoint(it.toEntity(id)) }
                             }
-                            dao.insertMissingRoomReadings(archive.roomReadings.map { it.toEntity() })
-                            dao.insertBackupImport(BackupImportEntity(archive.archiveId, roomsJson = "[]", completed = true))
+                            // Old releases derived tagged reading IDs from a device-local row number.
+                            // Keep unrelated checks from two installs, even across overlapping backups.
+                            val existing = if (archive.roomReadings.isEmpty()) emptyMap() else
+                                dao.snapshotRoomReadings().associateBy { it.id }
+                            val readings = archive.roomReadings.mapNotNull { reading ->
+                                val local = existing[reading.id]
+                                if (reading.id.startsWith("router-result-")) {
+                                    val identity = "${reading.id}:${reading.timestamp}:${reading.bssid}"
+                                    val alternateId = UUID.nameUUIDFromBytes(identity.encodeToByteArray()).toString()
+                                    // The original conflicting local row may have been deleted since import.
+                                    if (alternateId in existing) return@mapNotNull null
+                                    if (local != null && (local.timestamp != reading.timestamp || local.bssid != reading.bssid)) {
+                                        return@mapNotNull reading.copy(id = alternateId).toEntity()
+                                    }
+                                }
+                                if (local == null) reading.toEntity() else null
+                            }
+                            if (readings.isNotEmpty()) dao.insertMissingRoomReadings(readings)
+                            if (previous == null || missing.isNotEmpty()) {
+                                dao.insertBackupImport(BackupImportEntity(
+                                    archive.archiveId, roomsJson = "[]", completed = true,
+                                    projectIdsJson = Json.encodeToString(projectIds)
+                                ))
+                            }
+                            previous == null || missing.isNotEmpty() || readings.isNotEmpty()
                         }
                     }
                     committed = true
+                    inserted
                 }
-                RestoreResult.Restored
+                if (changed) RestoreResult.Restored else RestoreResult.AlreadyRestored
             } finally {
                 if (!committed) ownedImages.forEach { it.delete() }
                 staging.deleteRecursively()

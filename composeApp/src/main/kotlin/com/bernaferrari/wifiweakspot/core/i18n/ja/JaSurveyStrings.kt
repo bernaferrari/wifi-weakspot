@@ -3,6 +3,17 @@ package com.bernaferrari.wifiweakspot.core.i18n.ja
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object JaSurveyStrings : SurveyStrings {
+    override val planTooLarge = "20 MB、1億画素以下の小さい図面を選んでください。"
+    override val planUnreadable = "図面を開けませんでした。別の画像をお試しください。"
+    override val compareRooms = "直近2回の測定を比較"
+    override val differentAccessPoints = "アクセスポイントが異なります"
+    override val compareMaps = "マップを比較"
+    override val matchLabels = "別のマップを選びます。両方のマップのこの階で、同じ地点に同じ名前を付け、名前が重複しないようにしてください。"
+    override val suggestSpot = "未測定の場所を提案"
+    override val alternatePalette = "青と黄色のマップ"
+    override val signalScale = "信号の尺度"
+    override val signalScaleBody = "パーセントは端末が受信する Wi-Fi 信号の強さを示します。インターネット速度は測定しません。dBm の値が 0 に近いほど信号が強くなります。"
+    override val noEstimate = "色のない部分は推定できません。"
     override val coverageKey = "点は実測値、色の付いた範囲は推定値です。"
     override val reusePositions = "新しい間取り図でも測定位置を保持しますか？"
     override val horizontalPosition = "左からの位置"

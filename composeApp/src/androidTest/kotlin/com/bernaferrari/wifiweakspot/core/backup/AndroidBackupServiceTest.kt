@@ -48,6 +48,26 @@ class AndroidBackupServiceTest {
         root.deleteRecursively()
     }
 
+    @Test(timeout = 60_000) fun oldRouterIdsDoNotMergeDifferentChecksOrDuplicateOverlappingBackups() = runBlocking {
+        val source = database()
+        val rooms = RoomCheckRepository(source.dao())
+        rooms.save(room("router-result-1", "Bedroom"))
+        val exporter = AndroidBackupService(context, source, rooms)
+        val destination = database(isolatedContext(context, File(root, "other")))
+        val local = RoomCheckRepository(destination.dao())
+        local.save(room("router-result-1", "Kitchen").copy(timestamp = 800))
+        val importer = AndroidBackupService(context, destination, local)
+        repeat(2) {
+            val file = File(root, "overlap-$it.zip")
+            exporter.writeArchiveTo(file)
+            assertEquals(RestoreResult.Restored, importer.restoreFrom(Uri.fromFile(file).toString()))
+        }
+        assertEquals(listOf("Bedroom", "Kitchen"), local.readings.first().map { it.name })
+        local.delete("router-result-1")
+        assertEquals(RestoreResult.AlreadyRestored, importer.restoreFrom(Uri.fromFile(File(root, "overlap-1.zip")).toString()))
+        assertEquals("Bedroom", local.readings.first().single().name)
+    }
+
     @Test(timeout = 60_000) fun exportRestoreRoundTripPreservesExistingDataLabelsBasementImagesAndRooms() = runBlocking {
         val source = database()
         val sourceRooms = RoomCheckRepository(source.dao())
@@ -108,6 +128,63 @@ class AndroidBackupServiceTest {
         assertEquals(readings, destinationRooms.readings.first())
         assertTrue(destination.dao().getPendingBackupImports().isEmpty())
         assertEquals(1, File(destinationContext.filesDir, "survey_floorplans").listFiles()!!.size)
+    }
+
+    @Test(timeout = 60_000) fun repeatRestoreRecoversOnlyMissingMapsAndReadings() = runBlocking {
+        val source = database()
+        val rooms = RoomCheckRepository(source.dao())
+        val image = createFloorplan()
+        val id = source.dao().insertSurveyProject(project("First", image.absolutePath))
+        source.dao().insertSurveyPoint(point(id, "Desk"))
+        source.dao().insertSurveyProject(project("Second"))
+        rooms.save(room("missing", "Kitchen"))
+        val archive = File(root, "recovery.zip")
+        AndroidBackupService(context, source, rooms).writeArchiveTo(archive)
+        val uri = Uri.fromFile(archive).toString()
+        val destination = database()
+        val dao = destination.dao()
+        val local = RoomCheckRepository(dao)
+        val service = AndroidBackupService(context, destination, local)
+        assertEquals(RestoreResult.Restored, service.restoreFrom(uri))
+        val first = dao.snapshotSurveyProjects().single { it.name == "First" }
+        val second = dao.snapshotSurveyProjects().single { it.name == "Second" }.copy(name = "Edited")
+        dao.updateSurveyProject(second)
+        dao.deleteProject(first)
+        File(requireNotNull(first.imagePath)).delete()
+        local.delete("missing")
+        assertEquals(RestoreResult.Restored, service.restoreFrom(uri))
+        val projects = dao.snapshotSurveyProjects()
+        assertEquals(2, projects.size)
+        assertTrue(second in projects)
+        val recovered = projects.single { it.name == "First" }
+        assertNotEquals(first.id, recovered.id)
+        assertArrayEquals(image.readBytes(), File(requireNotNull(recovered.imagePath)).readBytes())
+        assertEquals(recovered.id, dao.snapshotSurveyPoints().single().projectId)
+        assertEquals("missing", local.readings.first().single().id)
+        assertEquals(RestoreResult.AlreadyRestored, service.restoreFrom(uri))
+        local.delete("missing")
+        assertEquals(RestoreResult.Restored, service.restoreFrom(uri))
+        assertEquals(projects, dao.snapshotSurveyProjects())
+        assertEquals("missing", local.readings.first().single().id)
+    }
+
+    @Test(timeout = 60_000) fun legacyImportNeedsConsentBeforeAddingUntrackedMapCopies() = runBlocking {
+        val source = database()
+        source.dao().insertSurveyProject(project("Legacy"))
+        val archive = File(root, "legacy.zip")
+        AndroidBackupService(context, source, RoomCheckRepository(source.dao())).writeArchiveTo(archive)
+        val uri = Uri.fromFile(archive).toString()
+        val staging = File(root, "decoded").apply { mkdirs() }
+        val id = archive.inputStream().use { BackupZip.read(it, staging).archive.archiveId }
+        val destination = database()
+        val dao = destination.dao()
+        dao.insertBackupImport(BackupImportEntity(id, "[]", completed = true))
+        val service = AndroidBackupService(context, destination, RoomCheckRepository(dao))
+        assertEquals(RestoreResult.ConfirmLegacyCopies, service.restoreFrom(uri))
+        assertTrue(dao.snapshotSurveyProjects().isEmpty())
+        assertEquals(RestoreResult.Restored, service.restoreFrom(uri, confirmLegacyCopies = true))
+        assertEquals(RestoreResult.AlreadyRestored, service.restoreFrom(uri))
+        assertEquals("Legacy", dao.snapshotSurveyProjects().single().name)
     }
 
     @Test(timeout = 60_000) fun malformedArchiveCannotMutateExistingDatabaseOrRoomData() = runBlocking {

@@ -11,6 +11,7 @@ object DeSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Wähle eine WiFi-Weakspot-Sicherung. Karten werden als Kopien hinzugefügt, vorhandene Raummessungen bleiben erhalten. Deine bisherige Arbeit wird nicht ersetzt."
     override val backupSaved = "Sicherung gespeichert."
     override val backupRestored = "Sicherung wiederhergestellt."
+    override val legacyRestoreWarning = "Eine frühere Version hat diese Sicherung wiederhergestellt. Eine erneute Wiederherstellung erstellt eine Kopie jeder Karte, auch der noch vorhandenen. Bestehende Messwerte bleiben erhalten."
     override val backupAlreadyRestored = "Diese Sicherung wurde bereits wiederhergestellt."
     override val backupExportFailed = "Sicherung konnte nicht gespeichert werden. Prüfe den freien Speicherplatz und versuche es erneut."
     override val backupRestoreFailed = "Wiederherstellung konnte nicht abgeschlossen werden. Prüfe die Datei und den freien Speicherplatz und versuche es mit derselben Datei erneut."

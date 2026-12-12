@@ -174,3 +174,24 @@ internal fun fittedMapSize(viewportWidth: Float, viewportHeight: Float, widthMet
     val width = minOf(viewportWidth.coerceAtLeast(0f), viewportHeight.coerceAtLeast(0f) * aspect)
     return FittedMapSize(width, width / aspect)
 }
+
+/** Prefer the largest gap, staying clear of the edges so the cursor is easy to see. */
+internal fun CoverageGrid.suggestPosition(): SurveyPosition? {
+    var best = 0.5f // Beyond the heat field's cutoff.
+    var position: SurveyPosition? = null
+    for (i in reach.indices) {
+        if (reach[i] >= best || !rssi[i].isFinite()) continue
+        val x = (i % columns + 0.5f) / columns
+        val y = (i / columns + 0.5f) / rows
+        if (x in 0.1f..0.9f && y in 0.1f..0.9f) {
+            best = reach[i]
+            position = SurveyPosition(x, y)
+        }
+    }
+    return position
+}
+
+// Sequential luminance and a blue/yellow hue contrast, shared by the pins, field and legend.
+internal fun blueYellowSignal(rssi: Float): Color = androidx.compose.ui.graphics.lerp(
+    Color(0xFF163576), Color(0xFFFFE45C), SignalQuality.percentage(rssi) / 100f
+)

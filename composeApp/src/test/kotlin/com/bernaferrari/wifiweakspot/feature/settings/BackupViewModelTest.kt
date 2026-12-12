@@ -24,7 +24,7 @@ class BackupViewModelTest {
                     override suspend fun writeTo(destination: String) { exports++; gate.await() }
                     override fun discard() { discarded++ }
                 }
-                override suspend fun restoreFrom(source: String) = RestoreResult.Restored
+                override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean) = RestoreResult.Restored
             }
             val vm = BackupViewModel(service)
             vm.prepareExport()
@@ -51,13 +51,40 @@ class BackupViewModelTest {
         } finally { Dispatchers.resetMain() }
     }
 
+    @Test fun untrackedCopiesRequireConfirmationAndCancelForgetsTheFile() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val calls = mutableListOf<Pair<String, Boolean>>()
+            val service = object : BackupService {
+                override suspend fun prepareExport(): PreparedBackup = error("unused")
+                override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean): RestoreResult {
+                    calls += source to confirmLegacyCopies
+                    return if (confirmLegacyCopies) RestoreResult.Restored else RestoreResult.ConfirmLegacyCopies
+                }
+            }
+            val vm = BackupViewModel(service)
+            vm.restoreFrom("one")
+            advanceUntilIdle()
+            assertEquals("one", vm.confirmCopies.value)
+            vm.resolveLegacyRestore(false)
+            vm.resolveLegacyRestore(true)
+            vm.restoreFrom("two")
+            advanceUntilIdle()
+            vm.resolveLegacyRestore(true)
+            advanceUntilIdle()
+            assertEquals(listOf("one" to false, "two" to false, "two" to true), calls)
+            assertEquals(BackupMessage.Restored, vm.message.value)
+            assertNull(vm.confirmCopies.value)
+        } finally { Dispatchers.resetMain() }
+    }
+
     @Test fun failureIsRecoverableAndDoesNotExposeExceptionText() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             var fail = true
             val service = object : BackupService {
                 override suspend fun prepareExport(): PreparedBackup = error("private cache path")
-                override suspend fun restoreFrom(source: String): RestoreResult {
+                override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean): RestoreResult {
                     if (fail) error("private path and contents")
                     return RestoreResult.AlreadyRestored
                 }
@@ -84,7 +111,7 @@ class BackupViewModelTest {
         try {
             val service = object : BackupService {
                 override suspend fun prepareExport(): PreparedBackup = error("unused")
-                override suspend fun restoreFrom(source: String) = RestoreResult.Restored
+                override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean) = RestoreResult.Restored
             }
             val vm = BackupViewModel(service)
             vm.launchRestorePicker { throw RuntimeException("No activity found") }

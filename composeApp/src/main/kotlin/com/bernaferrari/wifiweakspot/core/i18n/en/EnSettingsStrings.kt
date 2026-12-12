@@ -11,6 +11,7 @@ object EnSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Choose a WiFi Weakspot backup. Maps are added as copies; existing room readings are kept. Your current work will not be replaced."
     override val backupSaved = "Backup saved."
     override val backupRestored = "Backup restored."
+    override val legacyRestoreWarning = "An older version restored this backup. Restoring again adds a copy of every map, including maps you still have. Existing readings will be kept."
     override val backupAlreadyRestored = "This backup was already restored."
     override val backupExportFailed = "Could not save the backup. Check free space and try again."
     override val backupRestoreFailed = "Could not finish restoring. Check the backup file and free space, then retry the same file."

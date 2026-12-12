@@ -40,6 +40,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
+/** Pan as far toward the requested coordinate as possible without exposing empty margins. */
+internal fun focusAxis(fraction: Float, scaledSize: Float, viewport: Float): Float {
+    val limit = ((scaledSize - viewport) / 2f).coerceAtLeast(0f)
+    return ((0.5f - fraction) * scaledSize).coerceIn(-limit, limit)
+}
+
 @Composable
 fun SurveyCanvas(
     points: List<com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity>,
@@ -55,9 +61,12 @@ fun SurveyCanvas(
     heightMeters: Float = 10f,
     cursor: SurveyPosition = SurveyPosition(0.5f, 0.5f),
     selectedPointId: Long? = null,
+    focusRequest: Int = 0,
     onPositionChanged: (SurveyPosition) -> Unit = {},
     onPointSelected: (Long?) -> Unit = {},
     onPointRecheck: (Long) -> Unit = {},
+    blueYellow: Boolean = false,
+    onSuggestion: (SurveyPosition?) -> Unit = {},
     loadImage: (suspend (String) -> ImageBitmap?)? = null
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -67,11 +76,6 @@ fun SurveyCanvas(
     val selectLatest by rememberUpdatedState(onPointSelected)
     val moveLatest by rememberUpdatedState(onPositionChanged)
     val surveyStrings = strings.survey
-    fun move(dx: Float, dy: Float): Boolean {
-        onPointSelected(null)
-        onPositionChanged(SurveyPosition(cursor.x + dx, cursor.y + dy).clamped())
-        return true
-    }
     fun measure(): Boolean {
         if (!canMeasure) return false
         if (selectedPointId == null) onPointAdded(cursor.x, cursor.y) else onPointRecheck(selectedPointId)
@@ -84,6 +88,23 @@ fun SurveyCanvas(
     var pan by remember(imagePath) { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     var fittedPixels by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    fun focusCursor(position: SurveyPosition) {
+        pan = Offset(
+            focusAxis(position.x, fittedPixels.width * zoom, viewport.width.toFloat()),
+            focusAxis(position.y, fittedPixels.height * zoom, viewport.height.toFloat())
+        )
+    }
+    // A second request for the same suggestion must work even after a manual pan.
+    LaunchedEffect(focusRequest, viewport, fittedPixels) {
+        if (focusRequest > 0) focusCursor(cursor)
+    }
+    fun move(dx: Float, dy: Float): Boolean {
+        onPointSelected(null)
+        val next = SurveyPosition(cursor.x + dx, cursor.y + dy).clamped()
+        onPositionChanged(next)
+        focusCursor(next)
+        return true
+    }
     fun clampPan(value: Offset, scale: Float): Offset {
         val maxX = ((fittedPixels.width * scale - viewport.width) / 2f).coerceAtLeast(0f)
         val maxY = ((fittedPixels.height * scale - viewport.height) / 2f).coerceAtLeast(0f)
@@ -134,15 +155,18 @@ fun SurveyCanvas(
         ) }
         // Same palette and thresholds as every other signal reading in the app.
         val heatColors = com.bernaferrari.wifiweakspot.core.designsystem.signalHeatColors()
-        val gradient = remember(heatColors) { signalGradient(heatColors) }
+        val gradient = remember(heatColors, blueYellow) { if (blueYellow) ::blueYellowSignal else signalGradient(heatColors) }
+        val suggest by rememberUpdatedState(onSuggestion)
         val signalColor: (Int) -> Color = { rssi -> gradient(rssi.toFloat()) }
         val coverage by produceState<ImageBitmap?>(null, points, fieldWidthMeters, fieldHeightMeters, gradient) {
-            value = if (points.isEmpty()) null else withContext(Dispatchers.Default) {
+            val rendered = if (points.isEmpty()) null else withContext(Dispatchers.Default) {
                 val checkActive = { coroutineContext.ensureActive() }
                 val readings = points.map { PlanReading(it.x, it.y, it.rssi) }
-                coverageGridForMap(readings, fieldWidthMeters, fieldHeightMeters, checkActive)
-                    .toBitmap(gradient, checkActive)
+                val grid = coverageGridForMap(readings, fieldWidthMeters, fieldHeightMeters, checkActive)
+                grid.toBitmap(gradient, checkActive) to grid.suggestPosition()
             }
+            value = rendered?.first
+            suggest(rendered?.second)
         }
         // A new reading eases in: the updated field fades in over the old one and the new dot grows,
         // instead of the whole map snapping to its next state.

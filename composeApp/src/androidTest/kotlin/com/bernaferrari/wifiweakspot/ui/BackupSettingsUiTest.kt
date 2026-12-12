@@ -37,7 +37,7 @@ class BackupSettingsUiTest {
             override fun discard() = Unit
         }
 
-        override suspend fun restoreFrom(source: String): RestoreResult {
+        override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean): RestoreResult {
             restoredFrom += source
             return restoreResult
         }

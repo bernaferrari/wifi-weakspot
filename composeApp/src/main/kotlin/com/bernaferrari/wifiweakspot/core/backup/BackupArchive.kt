@@ -111,15 +111,15 @@ interface BackupService {
     suspend fun prepareExport(): PreparedBackup
     /** Cleans up the new document if Android returns it after the app lost the prepared backup. */
     suspend fun discardExportDestination(destination: String) = Unit
-    /** Appends maps, preserves existing room IDs, and ignores an already-restored archive. */
-    suspend fun restoreFrom(source: String): RestoreResult
+    /** Restores missing maps and readings. Older imports require consent to add untracked copies. */
+    suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean = false): RestoreResult
 }
 
-enum class RestoreResult { Restored, AlreadyRestored }
+enum class RestoreResult { Restored, AlreadyRestored, ConfirmLegacyCopies }
 
 /** The browser/screenshot demo never opens or restores personal files. */
 object NoBackupService : BackupService {
     override val supported = false
     override suspend fun prepareExport(): PreparedBackup = error("Backup unavailable")
-    override suspend fun restoreFrom(source: String): RestoreResult = error("Backup unavailable")
+    override suspend fun restoreFrom(source: String, confirmLegacyCopies: Boolean): RestoreResult = error("Backup unavailable")
 }

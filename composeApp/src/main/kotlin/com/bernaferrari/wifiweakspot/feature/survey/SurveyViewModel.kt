@@ -81,7 +81,17 @@ class SurveyViewModel(
     val isUpdatingProject = _isUpdatingProject.asStateFlow()
     private val projectWrites = Mutex()
     private var contextGeneration = 0L
-    private var lastRecheckedPoint: SurveyPointEntity? = null
+    // Only explicitly recorded changes are undoable. A loaded point is never an implicit delete.
+    private data class Change(val saved: SurveyPointEntity, val previous: SurveyPointEntity?)
+    private val changes = MutableStateFlow<Map<Pair<Long, Int>, Change>>(emptyMap())
+    val canUndo = combine(changes, _currentProjectId, _selectedFloor, currentPoints) { history, id, floor, points ->
+        val change = id?.let { history[it to floor] }
+        change != null && points.any { it.id == change.saved.id && change.saved.copy(label = it.label) == it }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private fun forgetProject(id: Long) {
+        changes.update { history -> history.filterKeys { it.first != id } }
+    }
     private val sampleRequests = Channel<SampleRequest>(Channel.CONFLATED)
     private data class SampleRequest(
         val projectId: Long, val floorId: Int, val targetBssid: String,
@@ -156,8 +166,13 @@ class SurveyViewModel(
                             ssid = measurement.ssid, bssid = measurement.bssid, timestamp = measurement.timestamp,
                             label = previous?.label
                         )
-                        if (previous == null) dao.insertSurveyPoint(reading) else dao.updateSurveyPoint(reading)
-                        lastRecheckedPoint = previous
+                        val saved = if (previous == null) {
+                            reading.copy(id = dao.insertSurveyPoint(reading))
+                        } else {
+                            dao.updateSurveyPoint(reading)
+                            reading
+                        }
+                        changes.update { it + ((saved.projectId to saved.floorId) to Change(saved, previous)) }
                         // The new spot on the map is the confirmation; no snackbar over the toolbar.
                     }
                 } catch (cancelled: CancellationException) {
@@ -248,11 +263,12 @@ class SurveyViewModel(
 
     private fun activateProject(id: Long?) {
         contextGeneration++
-        lastRecheckedPoint = null
         _currentProjectId.value = id
         _selectedFloor.value = 1
         resetPosition()
     }
+
+    internal fun comparisonPoints(projectId: Long) = dao.getPointsForProject(projectId)
 
     fun floorReadingCount(floor: Int): Int = projectPoints.value.count { it.floorId == floor }
 
@@ -261,13 +277,13 @@ class SurveyViewModel(
         val project = currentProject.value ?: return
         mutateProject(project.id, SurveyMessage.CouldNotDeleteItem) { persisted ->
             dao.deleteFloorPoints(persisted.id, floor)
+            changes.update { it - (persisted.id to floor) }
             if (_currentProjectId.value == project.id && _selectedFloor.value == floor) setFloor(1)
         }
     }
 
     fun setFloor(floor: Int) {
         contextGeneration++
-        lastRecheckedPoint = null
         _selectedFloor.value = floor
         resetPosition()
     }
@@ -318,6 +334,7 @@ class SurveyViewModel(
             dao.replaceSurveyTarget(persisted.copy(
                 targetSsid = network.ssid, targetBssid = network.bssid, updatedAt = com.bernaferrari.wifiweakspot.core.util.nowMillis()
             ))
+            forgetProject(project.id)
             if (_currentProjectId.value == project.id) resetPosition()
         }
     }
@@ -364,25 +381,30 @@ class SurveyViewModel(
     }
 
     fun deletePoint(point: com.bernaferrari.wifiweakspot.core.database.entities.SurveyPointEntity) {
-        mutateProject(point.projectId, SurveyMessage.CouldNotDeleteItem) { dao.deleteSurveyPoint(point.id) }
+        mutateProject(point.projectId, SurveyMessage.CouldNotDeleteItem) {
+            dao.deleteSurveyPoint(point.id)
+            val key = point.projectId to point.floorId
+            if (changes.value[key]?.saved?.id == point.id) changes.update { it - key }
+        }
     }
 
     fun undoLastPoint() {
-        val last = currentPoints.value.lastOrNull() ?: return
-        val previous = lastRecheckedPoint?.takeIf { it.id == last.id && it.projectId == last.projectId }
-        mutateProject(last.projectId, SurveyMessage.CouldNotDeleteItem) {
-            if (previous == null) dao.deleteSurveyPoint(last.id)
-            else {
-                val current = dao.getPointsForProject(last.projectId).first().find { it.id == last.id }
-                if (current != null) dao.updateSurveyPoint(previous.copy(label = current.label))
+        val key = (_currentProjectId.value ?: return) to _selectedFloor.value
+        val change = changes.value[key] ?: return
+        mutateProject(key.first, SurveyMessage.CouldNotSaveChanges) {
+            val current = dao.getPointsForProject(key.first).first().find { it.id == change.saved.id }
+            if (current != null && current == change.saved.copy(label = current.label)) {
+                if (change.previous == null) dao.deleteSurveyPoint(current.id)
+                else dao.updateSurveyPoint(change.previous.copy(label = current.label))
             }
-            lastRecheckedPoint = null
+            changes.update { it - key }
         }
     }
 
     fun deleteProject(project: SurveyProjectEntity, onDeleted: (String?) -> Unit = {}) {
         mutateProject(project.id, SurveyMessage.CouldNotDeleteItem) { persisted ->
-            dao.deleteProject(persisted) // Room's foreign key cascades to its points.
+            dao.deleteProject(persisted)
+            forgetProject(persisted.id)
             persisted.floorImages().values.forEach(onDeleted)
         }
     }

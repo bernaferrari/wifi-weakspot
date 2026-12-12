@@ -11,6 +11,7 @@ object PtBrSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Escolha um backup do WiFi Weakspot. Os mapas serão adicionados como cópias e as medições existentes serão mantidas. Seu trabalho atual não será substituído."
     override val backupSaved = "Backup salvo."
     override val backupRestored = "Backup restaurado."
+    override val legacyRestoreWarning = "Uma versão anterior restaurou este backup. Restaurá-lo novamente cria uma cópia de cada mapa, inclusive dos que você ainda tem. As leituras atuais serão mantidas."
     override val backupAlreadyRestored = "Este backup já foi restaurado."
     override val backupExportFailed = "Não foi possível salvar o backup. Confira o espaço livre e tente novamente."
     override val backupRestoreFailed = "Não foi possível concluir a restauração. Confira o arquivo e o espaço livre e tente novamente com o mesmo arquivo."

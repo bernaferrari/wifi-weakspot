@@ -10,6 +10,8 @@ import com.bernaferrari.wifiweakspot.core.database.entities.RoomReadingEntity
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
+import com.bernaferrari.wifiweakspot.core.rooms.spotKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,7 +19,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class DatabaseMigrationTest {
-    @Test fun migrate7To8PreservesSurveyDataAndSupportsRoomReadings() = runBlocking {
+    @Test fun migrateFrom7PreservesSurveyDataAndSeparatesRoomHistories() = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val file = File(context.cacheDir, "migration-${UUID.randomUUID()}.db")
@@ -43,13 +45,24 @@ class DatabaseMigrationTest {
             assertEquals(-67, statement.getInt(0))
             assertTrue(statement.isNull(1))
         }
+        migrated.execSQL("""INSERT INTO room_readings
+            (id,name,averageRssi,minRssi,linkSpeedMbps,frequencyMhz,ssid,bssid,samples,timestamp,spotKey)
+            VALUES ('a','Café',-70,-75,100,5180,'Home','AP-A',4,300,'old'),
+                   ('b','Café',-60,-65,100,5180,'Home','AP-B',4,301,'old')""")
         migrated.close()
 
         val database = Room.databaseBuilder<WifiWeakspotDatabase>(context, file.absolutePath)
             .setDriver(BundledSQLiteDriver())
-            .addMigrations(MIGRATION_7_8)
+            .addMigrations(MIGRATION_7_8, MIGRATION_9_10)
             .build()
         try {
+            val migratedRooms = database.dao().snapshotRoomReadings()
+            assertEquals(2, migratedRooms.size)
+            val rooms = com.bernaferrari.wifiweakspot.core.rooms.RoomCheckRepository(database.dao())
+            val saved = rooms.readings.first()
+            rooms.deleteSpot(saved.first().spotKey)
+            assertEquals("b", database.dao().snapshotRoomReadings().single().id)
+            rooms.clear()
             val reading = RoomReadingEntity(
                 id = "room-1", name = "Kitchen", averageRssi = -60, minRssi = -65,
                 linkSpeedMbps = 300, frequencyMhz = 5180, ssid = "Home",

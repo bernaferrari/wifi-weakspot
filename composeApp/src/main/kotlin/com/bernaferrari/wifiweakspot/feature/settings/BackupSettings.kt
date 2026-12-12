@@ -51,6 +51,14 @@ fun BackupSettings(viewModel: BackupViewModel = koinViewModel()) {
                     MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }
     }
+    val pendingCopies by viewModel.confirmCopies.collectAsStateWithLifecycle()
+    if (pendingCopies != null) AlertDialog(
+        onDismissRequest = { viewModel.resolveLegacyRestore(false) },
+        title = { Text(s.restoreBackup) },
+        text = { Text(s.legacyRestoreWarning) },
+        confirmButton = { TextButton(onClick = { viewModel.resolveLegacyRestore(true) }) { Text(s.restoreBackup) } },
+        dismissButton = { TextButton(onClick = { viewModel.resolveLegacyRestore(false) }) { Text(strings.common.cancel) } }
+    )
     if (confirmRestore) AlertDialog(
         onDismissRequest = { confirmRestore = false },
         title = { Text(s.restoreBackup) },

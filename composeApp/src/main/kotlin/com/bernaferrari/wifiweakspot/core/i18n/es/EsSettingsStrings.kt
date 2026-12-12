@@ -11,6 +11,7 @@ object EsSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Elige una copia de WiFi Weakspot. Los mapas se añaden como copias y se conservan las mediciones existentes. No se reemplazará tu trabajo actual."
     override val backupSaved = "Copia guardada."
     override val backupRestored = "Copia restaurada."
+    override val legacyRestoreWarning = "Una versión anterior restauró esta copia de seguridad. Si la restauras de nuevo, se copiarán todos los mapas, incluidos los que aún tienes. Se conservarán las mediciones actuales."
     override val backupAlreadyRestored = "Esta copia ya se restauró."
     override val backupExportFailed = "No se pudo guardar la copia. Comprueba el espacio libre e inténtalo de nuevo."
     override val backupRestoreFailed = "No se pudo completar la restauración. Comprueba el archivo y el espacio libre y vuelve a intentarlo con el mismo archivo."

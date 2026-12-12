@@ -3,6 +3,17 @@ package com.bernaferrari.wifiweakspot.core.i18n.es
 import com.bernaferrari.wifiweakspot.core.i18n.SurveyStrings
 
 object EsSurveyStrings : SurveyStrings {
+    override val planTooLarge = "Elige un plano más pequeño (hasta 20 MB y 100 megapíxeles)."
+    override val planUnreadable = "No se pudo abrir el plano. Prueba con otra imagen."
+    override val compareRooms = "Comparar las dos últimas mediciones"
+    override val differentAccessPoints = "Puntos de acceso diferentes"
+    override val compareMaps = "Comparar mapas"
+    override val matchLabels = "Elige otro mapa. Asigna a cada punto el mismo nombre único en esta planta de ambos mapas."
+    override val suggestSpot = "Sugerir un punto sin medir"
+    override val alternatePalette = "Mapa azul y amarillo"
+    override val signalScale = "Escala de señal"
+    override val signalScaleBody = "El porcentaje indica la intensidad de la señal Wi-Fi en tu teléfono. No mide la velocidad de internet. Cuanto menos negativo sea el valor en dBm, más fuerte será la señal."
+    override val noEstimate = "Sin color no hay estimación."
     override val coverageKey = "Los puntos son mediciones. El color es una estimación."
     override val reusePositions = "¿Conservar las posiciones de las mediciones en el nuevo plano?"
     override val horizontalPosition = "Horizontal, desde la izquierda"

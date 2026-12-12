@@ -42,10 +42,12 @@ class WalkViewModel(
     val saving = _saving.asStateFlow()
     val live = networkStatusRepository.getCurrentNetworkStatus(refreshIntervalMs = LIVE_REFRESH_MS)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NetworkStatus.Disconnected)
-    val readings = repository.readings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     /** Null follows the connected network; an explicit selection lets old spots be inspected offline. */
     private val _selectedNetwork = MutableStateFlow<String?>(null)
-    val networkChoices = readings.map { list -> list.distinctBy { it.networkKey }.filter { it.networkKey != null } }
+    val readings = repository.readings.onEach { saved ->
+        _selectedNetwork.update { selected -> selected?.takeIf { key -> saved.any { it.networkKey == key } } }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val networkChoices = readings.map { list -> list.distinctBy { it.networkKey } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val selectedNetwork = combine(_selectedNetwork, live) { selected, status ->
         selected ?: roomNetworkKey(status.ssid, status.bssid)

@@ -11,6 +11,7 @@ object KoSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "WiFi Weakspot 백업을 선택하세요. 지도는 사본으로 추가되며 기존 방 측정값은 유지됩니다. 현재 데이터는 대체되지 않습니다."
     override val backupSaved = "백업을 저장했습니다."
     override val backupRestored = "백업을 복원했습니다."
+    override val legacyRestoreWarning = "이전 버전에서 복원한 백업입니다. 다시 복원하면 현재 보유한 지도를 포함한 모든 지도의 사본이 추가됩니다. 기존 측정값은 유지됩니다."
     override val backupAlreadyRestored = "이미 복원한 백업입니다."
     override val backupExportFailed = "백업을 저장하지 못했습니다. 여유 공간을 확인하고 다시 시도하세요."
     override val backupRestoreFailed = "복원을 완료하지 못했습니다. 파일과 여유 공간을 확인한 후 같은 파일로 다시 시도하세요."

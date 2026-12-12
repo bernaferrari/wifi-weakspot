@@ -11,6 +11,7 @@ object RuSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "Выберите резервную копию WiFi Weakspot. Карты будут добавлены как копии, а существующие замеры сохранятся. Текущие данные не будут заменены."
     override val backupSaved = "Копия сохранена."
     override val backupRestored = "Копия восстановлена."
+    override val legacyRestoreWarning = "Эта резервная копия уже восстановлена в предыдущей версии. При повторном восстановлении будут добавлены копии всех карт, включая имеющиеся. Текущие измерения сохранятся."
     override val backupAlreadyRestored = "Эта копия уже восстановлена."
     override val backupExportFailed = "Не удалось сохранить копию. Проверьте свободное место и повторите попытку."
     override val backupRestoreFailed = "Не удалось завершить восстановление. Проверьте файл и свободное место, затем повторите попытку с тем же файлом."

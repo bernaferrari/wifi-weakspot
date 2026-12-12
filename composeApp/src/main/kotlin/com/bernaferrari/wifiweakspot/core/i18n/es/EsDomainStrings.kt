@@ -1,5 +1,6 @@
 package com.bernaferrari.wifiweakspot.core.i18n.es
 
+import com.bernaferrari.wifiweakspot.core.wifi.SIGNAL_CHANGE_DB
 import com.bernaferrari.wifiweakspot.core.i18n.DomainStrings
 import com.bernaferrari.wifiweakspot.core.lan.DeviceKind
 
@@ -85,8 +86,8 @@ object EsDomainStrings : DomainStrings {
 
     override fun spotComparison(deltaDb: Int, accessPointChanged: Boolean, bandChanged: Boolean): String {
         val signal = when {
-            deltaDb >= 4 -> "Señal ${deltaDb} dB más fuerte"
-            deltaDb <= -4 -> "Señal ${-deltaDb} dB más débil"
+            deltaDb >= SIGNAL_CHANGE_DB -> "Señal ${deltaDb} dB más fuerte"
+            deltaDb <= -SIGNAL_CHANGE_DB -> "Señal ${-deltaDb} dB más débil"
             else -> "Señal prácticamente igual"
         }
         val changed = buildList {

@@ -134,7 +134,11 @@ class InMemoryDao : WifiWeakspotDao {
         projects.update { list -> list.map { if (it.id == projectId) it.copy(updatedAt = timestamp) else it } }
     override suspend fun deleteSurveyPoint(pointId: Long) = points.update { list -> list.filterNot { it.id == pointId } }
     override suspend fun updateSurveyPoint(point: SurveyPointEntity) = points.update { list -> list.map { if (it.id == point.id) point else it } }
-    override suspend fun insertSurveyPoint(point: SurveyPointEntity) = points.update { it + point.copy(id = nextId++) }
+    override suspend fun insertSurveyPoint(point: SurveyPointEntity): Long {
+        val id = nextId++
+        points.update { it + point.copy(id = id) }
+        return id
+    }
     override fun getPointsForProject(projectId: Long): Flow<List<SurveyPointEntity>> = points.map { list -> list.filter { it.projectId == projectId } }
     override fun getAllPoints(): Flow<List<SurveyPointEntity>> = points
     override suspend fun deleteFloorPoints(projectId: Long, floorId: Int) =

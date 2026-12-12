@@ -48,7 +48,8 @@ class SurveyViewModelTest {
         every { scanner.isScanning } returns MutableStateFlow(false)
         coEvery { scanner.awaitNextScan(any()) } returns listOf(network())
         coEvery { dao.insertSurveyPoint(any()) } coAnswers {
-            points.value = points.value + firstArg<SurveyPointEntity>().copy(id = points.value.size.toLong() + 1)
+            points.value = points.value + firstArg<SurveyPointEntity>().copy(id = (points.value.maxOfOrNull { it.id } ?: 0L) + 1)
+            points.value.last().id
         }
         coEvery { dao.updateSurveyPoint(any()) } coAnswers {
             val updated = firstArg<SurveyPointEntity>()
@@ -197,9 +198,17 @@ class SurveyViewModelTest {
             SurveyPointEntity(2, 1, 0.9f, 0.9f, -80, "Home", "selected", 2, 2)
         )
         runCurrent()
+        assertFalse(model.canUndo.value)
         model.undoLastPoint()
         runCurrent()
-        assertEquals(listOf(2L), points.value.map { it.id })
+        assertEquals(2, points.value.size)
+        model.addPoint(0.3f, 0.4f)
+        runCurrent()
+        assertTrue(model.canUndo.value)
+        model.undoLastPoint()
+        runCurrent()
+        assertFalse(model.canUndo.value)
+        assertEquals(listOf(1L, 2L), points.value.map { it.id })
     }
 
     @Test fun lastSelectedProjectReopensAfterViewModelRecreation() = runTest {
@@ -338,8 +347,16 @@ class SurveyViewModelTest {
         runCurrent()
         model.recheckPoint(original)
         runCurrent()
+        assertNotEquals(original, points.value.single())
+        model.setFloor(2)
+        runCurrent()
+        assertFalse(model.canUndo.value)
+        model.setFloor(1)
+        runCurrent()
+        assertTrue(model.canUndo.value)
         model.undoLastPoint()
         runCurrent()
         assertEquals(original, points.value.single())
+        assertFalse(model.canUndo.value)
     }
 }

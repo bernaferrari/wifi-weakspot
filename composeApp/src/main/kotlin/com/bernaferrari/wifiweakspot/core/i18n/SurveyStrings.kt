@@ -5,6 +5,17 @@ package com.bernaferrari.wifiweakspot.core.i18n
  * Generic actions (Back, Cancel, Save, Delete, Close) live in [CommonStrings].
  */
 interface SurveyStrings {
+    val planTooLarge: String
+    val planUnreadable: String
+    val compareRooms: String
+    val compareMaps: String
+    val differentAccessPoints: String
+    val matchLabels: String
+    val suggestSpot: String
+    val alternatePalette: String
+    val signalScale: String
+    val signalScaleBody: String
+    val noEstimate: String
     val coverageKey: String
     val reusePositions: String
     val horizontalPosition: String

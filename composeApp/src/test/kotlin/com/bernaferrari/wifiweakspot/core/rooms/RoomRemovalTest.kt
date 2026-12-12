@@ -30,7 +30,7 @@ class RoomRemovalTest {
         val repo = RoomCheckRepository(fake.dao)
         val before = reading("before")
         val after = before.copy(id = "after", averageRssi = -60, timestamp = 2)
-        val otherHome = before.copy(id = "other-home", ssid = "Office")
+        val otherHome = before.copy(id = "other-home", bssid = "other-ap")
         val otherRoom = before.copy(id = "other-room", name = "Bedroom")
         repo.saveAll(listOf(before, after, otherHome, otherRoom))
         repo.deleteSpot(after.spotKey)
@@ -60,5 +60,23 @@ class RoomRemovalTest {
         assertEquals("Local kitchen", migrated.single { it.id == "collision" }.name)
         assertEquals(legacyOnly, migrated.single { it.id == "legacy-only" })
         assertNull(store.data.first()[key])
+    }
+
+    @Test fun malformedLegacyDataIsRetainedAndLocalRoomsStillWork() = runTest {
+        val key = stringPreferencesKey("room_readings_v1")
+        val store = MemoryStore()
+        store.edit { it[key] = "[{}]" }
+        val repo = RoomCheckRepository(RoomReadingDaoFake().dao, store)
+        repo.save(reading("local"))
+        assertEquals("[{}]", store.data.first()[key])
+        assertEquals("local", repo.readings.first().single().id)
+    }
+
+    @Test fun comparisonsUseLastTwoChecksPerRoomAndNetworkRegardlessOfInputOrder() {
+        val latest = reading("today", 3)
+        val prior = reading("yesterday", 2)
+        val other = reading("office", 4).copy(ssid = "Office")
+        val summary = coverageSummary(listOf(latest, prior, other, reading("oldest", 1)))
+        assertEquals(mapOf(latest.id to prior), summary.previousChecks())
     }
 }

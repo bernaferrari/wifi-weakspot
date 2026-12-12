@@ -2,6 +2,8 @@ package com.bernaferrari.wifiweakspot.core.rooms
 
 import com.bernaferrari.wifiweakspot.core.router.LinkVerdict
 import org.junit.Assert.*
+import com.bernaferrari.wifiweakspot.core.wifi.signalChange
+import com.bernaferrari.wifiweakspot.core.i18n.en.EnStrings
 import org.junit.Test
 
 class CoverageTrustTest {
@@ -13,8 +15,10 @@ class CoverageTrustTest {
         assertNull(roomNetworkKey("\"<unknown ssid>\"", ""))
     }
 
-    @Test fun knownMeshNameStillGroupsItsDistinctAccessPoints() {
-        assertEquals(roomNetworkKey("Home", "ap-one"), roomNetworkKey("Home", "ap-two"))
+    @Test fun sameNameDoesNotProveTwoAccessPointsAreOneHome() {
+        assertNull(roomNetworkKey("Home", "02:00:00:00:00:00"))
+        assertEquals(roomNetworkKey("Home", "AP-ONE"), roomNetworkKey("Home", "ap-one"))
+        assertNotEquals(roomNetworkKey("Home", "ap-one"), roomNetworkKey("Home", "ap-two"))
     }
 
     private fun reading(id: String, ssid: String = "Home", time: Long = 1) =
@@ -53,6 +57,21 @@ class CoverageTrustTest {
         assertTrue(history.forNetwork("", "02:00:00:00:00:00").isEmpty())
     }
 
+
+    @Test fun mapsAndRoomsAgreeAtBothNoiseBoundaries() {
+        val survey = EnStrings.survey
+        val before = reading("a")
+        for (delta in -4..4) {
+            val after = before.copy(id = "b", averageRssi = before.averageRssi + delta)
+            val full = spotComparison(after, before, EnStrings)
+            val short = survey.signalChange(delta)
+            when (delta) {
+                -4 -> assertTrue(full.contains("4 dB weaker") && short == survey.dbWeaker(4))
+                4 -> assertTrue(full.contains("4 dB stronger") && short == survey.dbStronger(4))
+                else -> assertTrue(full.contains("about the same") && short == survey.sameAsLastTime)
+            }
+        }
+    }
 
     @Test fun blankRoomNameProducesNoReading() {
         assertNull(summarizeRoom("id", "   ", listOf(-50), listOf(100), 5180, "Home", "aa:bb:cc:dd:ee:01", 1L))

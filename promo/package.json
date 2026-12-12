@@ -1,0 +1,13 @@
+{
+  "name": "promo",
+  "version": "1.0.0",
+  "scripts": {
+    "render": "bash export.sh"
+  },
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1"
+  },
+  "private": true
+}

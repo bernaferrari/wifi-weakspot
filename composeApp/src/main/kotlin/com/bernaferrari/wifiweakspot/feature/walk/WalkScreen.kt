@@ -2,7 +2,8 @@
 
 package com.bernaferrari.wifiweakspot.feature.walk
 
-import com.bernaferrari.wifiweakspot.core.i18n.Strings
+import com.bernaferrari.wifiweakspot.core.wifi.signalChange
+import com.bernaferrari.wifiweakspot.core.wifi.accessPointAddress
 import com.bernaferrari.wifiweakspot.core.i18n.strings
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 
@@ -20,6 +21,11 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.foundation.lazy.items
+import com.bernaferrari.wifiweakspot.core.rooms.spotComparison
+import com.bernaferrari.wifiweakspot.core.rooms.previousChecks
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -166,6 +172,17 @@ fun WalkScreen(
         val connectedKey = com.bernaferrari.wifiweakspot.core.rooms.roomNetworkKey(live.ssid, live.bssid)
         // Only worth showing once rooms were saved on some other Wi-Fi too.
         val showNetworks = choices.any { it.networkKey != connectedKey }
+        val savedChoices = choices.filter { it.networkKey != connectedKey }
+        val repeatedNames = (savedChoices.map { it.ssid } + listOfNotNull(live.ssid.takeIf { connectedKey != null }))
+            .groupingBy { it }.eachCount().filterValues { it > 1 }.keys
+        fun chipLabel(ssid: String, bssid: String, fallback: String): String {
+            val address = accessPointAddress(bssid) ?: fallback
+            return when {
+                ssid.isBlank() -> address
+                ssid in repeatedNames -> "$ssid · $address"
+                else -> ssid
+            }
+        }
         val hasList = spots.rankedRooms.isNotEmpty()
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // Draw below the transparent app bar; the whole page scrolls on short screens.
@@ -211,11 +228,11 @@ fun WalkScreen(
                         item(key = "networks") {
                             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (connectedKey != null) FilterChip(selected = selectedNetwork == connectedKey,
-                                    onClick = { viewModel.selectNetwork(null) }, label = { Text(live.ssid.ifBlank { strings.survey.connectedWifi }) })
-                                choices.filter { it.networkKey != connectedKey }.forEach { choice ->
+                                    onClick = { viewModel.selectNetwork(null) }, label = { Text(chipLabel(live.ssid, live.bssid, strings.survey.connectedWifi)) })
+                                savedChoices.forEach { choice ->
                                     FilterChip(selected = choice.networkKey == selectedNetwork,
                                         onClick = { viewModel.selectNetwork(choice.networkKey) },
-                                        label = { Text(choice.ssid.ifBlank { choice.bssid }) })
+                                        label = { Text(chipLabel(choice.ssid, choice.bssid, choice.name)) })
                                 }
                             }
                         }
@@ -337,24 +354,29 @@ private fun RoomControls(enabled: Boolean, connected: Boolean, saving: Boolean, 
 }
 
 /** How a room changed since its last check, in a few words; nothing on a first reading. */
-private fun shortChange(current: RoomReading, strings: Strings, previous: RoomReading?): String? {
-    if (previous == null) return null
-    val delta = current.averageRssi - previous.averageRssi
-    return when {
-        delta >= 4 -> strings.survey.dbStronger(delta)
-        delta <= -4 -> strings.survey.dbWeaker(-delta)
-        else -> strings.survey.sameAsLastTime
-    }
-}
-
 @Composable
 private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, onDelete: (RoomReading) -> Unit) {
     val currentStrings = strings
     val survey = currentStrings.survey
     val display = com.bernaferrari.wifiweakspot.core.designsystem.LocalSignalDisplay.current
-    val previousBySpot = remember(spots) {
-        spots.rankedRooms.associate { spot ->
-            spot.id to spots.history.filter { it.spotKey == spot.spotKey && it.id != spot.id }.maxByOrNull { it.timestamp }
+    val previousBySpot = remember(spots) { spots.previousChecks() }
+    var comparing by rememberSaveable(spots.rankedRooms.firstOrNull()?.networkKey) { mutableStateOf(false) }
+    if (comparing && previousBySpot.isNotEmpty()) {
+        ModalBottomSheet(onDismissRequest = { comparing = false }) {
+            LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                item { Text(survey.compareRooms, style = MaterialTheme.typography.headlineSmall) }
+                items(spots.rankedRooms.filter { it.id in previousBySpot }, key = { it.id }) { room ->
+                    val before = previousBySpot.getValue(room.id)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(room.name, style = MaterialTheme.typography.titleMedium)
+                        Text("${display.reading(before.averageRssi)} → ${display.reading(room.averageRssi)}",
+                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                        Text(spotComparison(room, before, strings))
+                        Text("${relativeTime(before.timestamp, strings = strings)} → ${relativeTime(room.timestamp, strings = strings)}",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
         }
     }
     Column(Modifier.fillMaxWidth().animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
@@ -363,6 +385,9 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
         )
+        if (previousBySpot.isNotEmpty()) {
+            TextButton(onClick = { comparing = true }) { Text(survey.compareRooms) }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
             spots.rankedRooms.forEachIndexed { index, spot ->
                 androidx.compose.runtime.key(spot.id) {
@@ -398,7 +423,7 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
                                 Text(
                                     listOfNotNull(
                                         spot.quality.label(strings),
-                                        shortChange(spot, strings, previousBySpot[spot.id]),
+                                        previousBySpot[spot.id]?.let { survey.signalChange(spot.averageRssi - it.averageRssi) },
                                         relativeTime(spot.timestamp, strings = strings)
                                     ).joinToString(" · "),
                                     maxLines = 1,
@@ -408,6 +433,12 @@ private fun SavedSpots(spots: CoverageSummary, onOpen: (RoomReading) -> Unit, on
                         ) { Text(spot.name, style = MaterialTheme.typography.titleMedium) }
                     }
                 }
+            }
+        }
+        if (spots.weakRooms.isNotEmpty()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(spots.headline(strings), style = MaterialTheme.typography.titleSmall)
+                Text(spots.placementAdvice(strings), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

@@ -11,6 +11,7 @@ object ZhHansSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "请选择 WiFi Weakspot 备份。地图将作为副本添加，现有房间测量数据将保留。当前数据不会被替换。"
     override val backupSaved = "备份已保存。"
     override val backupRestored = "备份已恢复。"
+    override val legacyRestoreWarning = "旧版本已恢复过此备份。再次恢复将为所有地图添加副本，包括仍然存在的地图。现有测量记录将保留。"
     override val backupAlreadyRestored = "此备份已恢复过。"
     override val backupExportFailed = "无法保存备份。请检查可用空间后重试。"
     override val backupRestoreFailed = "无法完成恢复。请检查备份文件和可用空间，然后使用同一文件重试。"

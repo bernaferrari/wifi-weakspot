@@ -3,6 +3,7 @@ package com.bernaferrari.wifiweakspot.core.rooms
 import com.bernaferrari.wifiweakspot.core.i18n.Strings
 import com.bernaferrari.wifiweakspot.core.i18n.appStrings
 import com.bernaferrari.wifiweakspot.core.wifi.bandLabel
+import com.bernaferrari.wifiweakspot.core.wifi.accessPointAddress
 
 data class CoverageSummary(
     /** Weakest first. */
@@ -23,6 +24,14 @@ data class CoverageSummary(
         else -> strings.domain.coverageRoomsCheckedNoneWeak(rankedRooms.size)
     }
 
+    private fun dropAdvice(strings: Strings): String? {
+        if (best == null || worst == null || weakRooms.isEmpty()) return null
+        val drop = best.averageRssi - worst.averageRssi
+        return if (drop >= 20) strings.domain.tipSignalDrop(drop, best.name, worst.name) else null
+    }
+
+    fun placementAdvice(strings: Strings): String = dropAdvice(strings) ?: strings.domain.tipRouterPlacement
+
     val tips: List<String> get() = tips(appStrings)
 
     fun tips(strings: Strings): List<String> = buildList {
@@ -30,9 +39,7 @@ data class CoverageSummary(
         if (highBandWeak != null) {
             add(strings.domain.tipHighBandWeak(highBandWeak.name, bandLabel(highBandWeak.frequencyMhz, strings)))
         }
-        if (best != null && worst != null && best !== worst && best.averageRssi - worst.averageRssi >= 20 && weakRooms.isNotEmpty()) {
-            add(strings.domain.tipSignalDrop(best.averageRssi - worst.averageRssi, best.name, worst.name))
-        }
+        dropAdvice(strings)?.let { add(it) }
         if (accessPointCount > 1) {
             add(strings.domain.tipMultipleAccessPoints(accessPointCount))
         }
@@ -48,7 +55,7 @@ fun coverageSummary(readings: List<RoomReading>): CoverageSummary {
     val weak = ranked.filter { it.quality.isProblem }
     val best = ranked.lastOrNull()
     val worst = ranked.firstOrNull()
-    val accessPoints = ranked.map { it.bssid.lowercase() }.filter { it.isNotBlank() && it != "02:00:00:00:00:00" && it != "00:00:00:00:00:00" }.toSet().size
+    val accessPoints = ranked.mapNotNull { accessPointAddress(it.bssid) }.toSet().size
     return CoverageSummary(ranked, weak, best, worst, accessPoints, readings)
 }
 
@@ -66,7 +73,20 @@ fun spotComparison(current: RoomReading, previous: RoomReading?, strings: String
     if (current.spotKey != previous.spotKey) return strings.domain.spotDifferentNetwork
     return strings.domain.spotComparison(
         deltaDb = current.averageRssi - previous.averageRssi,
-        accessPointChanged = current.bssid != previous.bssid,
+        accessPointChanged = accessPointAddress(current.bssid) != accessPointAddress(previous.bssid),
         bandChanged = bandLabel(current.frequencyMhz, strings) != bandLabel(previous.frequencyMhz, strings)
     )
+}
+
+/** Index the previous check by the latest reading ID, without rescanning history for every room. */
+internal fun CoverageSummary.previousChecks(): Map<String, RoomReading> {
+    val latest = rankedRooms.associateBy { it.spotKey }
+    val prior = mutableMapOf<String, RoomReading>()
+    for (reading in history) {
+        val current = latest[reading.spotKey] ?: continue
+        if (reading.id != current.id && reading.timestamp > (prior[current.id]?.timestamp ?: Long.MIN_VALUE)) {
+            prior[current.id] = reading
+        }
+    }
+    return prior
 }

@@ -11,6 +11,7 @@ object JaSettingsStrings : SettingsStrings {
     override val restoreBackupExplanation = "WiFi Weakspotのバックアップを選択してください。地図はコピーとして追加され、既存の部屋の測定値は保持されます。現在のデータは置き換えられません。"
     override val backupSaved = "バックアップを保存しました。"
     override val backupRestored = "バックアップを復元しました。"
+    override val legacyRestoreWarning = "以前のバージョンで復元したバックアップです。もう一度復元すると、現在あるマップも含め、すべてのマップのコピーが追加されます。既存の測定値は保持されます。"
     override val backupAlreadyRestored = "このバックアップはすでに復元されています。"
     override val backupExportFailed = "バックアップを保存できませんでした。空き容量を確認して、もう一度お試しください。"
     override val backupRestoreFailed = "復元を完了できませんでした。ファイルと空き容量を確認し、同じファイルでもう一度お試しください。"

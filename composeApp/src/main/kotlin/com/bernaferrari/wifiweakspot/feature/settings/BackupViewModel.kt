@@ -99,14 +99,29 @@ class BackupViewModel(private val service: BackupService) : ViewModel() {
         }
     }
 
-    fun restoreFrom(uri: String?) = perform(uri, BackupMessage.RestoreFailed) {
-        when (service.restoreFrom(it)) {
+    private val _confirmCopies = MutableStateFlow<String?>(null)
+    val confirmCopies = _confirmCopies.asStateFlow()
+
+    fun resolveLegacyRestore(confirmed: Boolean) {
+        val uri = _confirmCopies.value ?: return
+        _confirmCopies.value = null
+        if (confirmed) restore(uri, true)
+    }
+
+    fun restoreFrom(uri: String?) = restore(uri, false)
+
+    private fun restore(uri: String?, confirmed: Boolean) = perform(uri, BackupMessage.RestoreFailed) {
+        when (service.restoreFrom(it, confirmed)) {
+            RestoreResult.ConfirmLegacyCopies -> {
+                _confirmCopies.value = it
+                null
+            }
             RestoreResult.Restored -> BackupMessage.Restored
             RestoreResult.AlreadyRestored -> BackupMessage.AlreadyRestored
         }
     }
 
-    private fun perform(uri: String?, failure: BackupMessage, action: suspend (String) -> BackupMessage) {
+    private fun perform(uri: String?, failure: BackupMessage, action: suspend (String) -> BackupMessage?) {
         if (uri == null || _busy.value) return
         _busy.value = true
         _message.value = null

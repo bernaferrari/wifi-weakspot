@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WifiWeakspotDao {
-    @Insert
+    @Upsert
     suspend fun insertBackupImport(record: BackupImportEntity)
 
     @Query("SELECT * FROM backup_imports WHERE archiveId = :archiveId")
@@ -204,7 +204,7 @@ interface WifiWeakspotDao {
     suspend fun updateSurveyPoint(point: SurveyPointEntity)
 
     @Insert
-    suspend fun insertSurveyPoint(point: SurveyPointEntity)
+    suspend fun insertSurveyPoint(point: SurveyPointEntity): Long
 
     @Query("SELECT * FROM survey_points WHERE projectId = :projectId")
     fun getPointsForProject(projectId: Long): Flow<List<SurveyPointEntity>>

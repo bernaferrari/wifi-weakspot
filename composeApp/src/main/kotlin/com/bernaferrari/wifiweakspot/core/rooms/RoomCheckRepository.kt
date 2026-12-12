@@ -8,6 +8,7 @@ import com.bernaferrari.wifiweakspot.core.database.dao.WifiWeakspotDao
 import com.bernaferrari.wifiweakspot.core.database.entities.toEntity
 import com.bernaferrari.wifiweakspot.core.database.entities.toRoomReading
 import com.bernaferrari.wifiweakspot.core.wifi.SignalQuality
+import com.bernaferrari.wifiweakspot.core.wifi.accessPointAddress
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -69,16 +70,31 @@ fun summarizeRoom(
     )
 }
 
-/** A stable network scope. Unknown SSIDs fall back to the access point, never a global bucket. */
-fun roomNetworkKey(ssid: String, bssid: String): String? {
-    val name = ssid.trim().removeSurrounding("\"")
-    val unknownNames = setOf("<unknown ssid>", "Your Wi-Fi", "Wi-Fi network", "Connected Wi-Fi")
-    if (name.isNotBlank() && unknownNames.none { it.equals(name, ignoreCase = true) }) return "ssid:$name"
-    return bssid.lowercase().takeIf { it.isNotBlank() && it != "02:00:00:00:00:00" && it != "00:00:00:00:00:00" }?.let { "ap:$it" }
+private val unknownNames = setOf("<unknown ssid>", "Your Wi-Fi", "Wi-Fi network", "Connected Wi-Fi")
+
+private fun knownSsid(ssid: String): String? {
+    val name = ssid.removeSurrounding("\"")
+    val trimmed = name.trim()
+    return name.takeUnless { trimmed.isEmpty() || unknownNames.any { it.equals(trimmed, ignoreCase = true) } }
 }
 
-val RoomReading.networkKey: String? get() = roomNetworkKey(ssid, bssid)
-val RoomReading.spotKey: String get() = "${(networkKey ?: id).length}:${networkKey ?: id}:${name.lowercase()}"
+/** An SSID alone cannot distinguish separate installations or identify a mesh. */
+fun roomNetworkKey(ssid: String, bssid: String): String? {
+    val address = accessPointAddress(bssid) ?: return null
+    val name = knownSsid(ssid) ?: return "ap:$address"
+    return "ssid:${name.length}:$name:ap:$address"
+}
+
+// Previously saved readings with no radio identity remain individually accessible offline.
+private fun savedNetworkKey(id: String, ssid: String, bssid: String) = roomNetworkKey(ssid, bssid) ?: "legacy:$id"
+
+internal fun roomSpotKey(id: String, ssid: String, bssid: String, name: String): String {
+    val key = savedNetworkKey(id, ssid, bssid)
+    return "${key.length}:$key:${name.lowercase()}"
+}
+
+val RoomReading.networkKey: String get() = savedNetworkKey(id, ssid, bssid)
+val RoomReading.spotKey: String get() = roomSpotKey(id, ssid, bssid, name)
 
 fun List<RoomReading>.forNetwork(ssid: String, bssid: String): List<RoomReading> {
     val key = roomNetworkKey(ssid, bssid) ?: return emptyList()
@@ -105,7 +121,12 @@ class RoomCheckRepository(
             val store = legacyDataStore
             if (store != null) {
                 store.data.first()[legacyKey]?.let { encoded ->
-                    val legacy = runCatching { json.decodeFromString<List<RoomReading>>(encoded) }.getOrDefault(emptyList())
+                    val legacy = try {
+                        json.decodeFromString<List<RoomReading>>(encoded)
+                    } catch (_: kotlinx.serialization.SerializationException) {
+                        // Keep the original for recovery or a future decoder. Room remains usable.
+                        return@let
+                    }
                     if (legacy.isNotEmpty()) dao.insertMissingRoomReadings(legacy.map { it.toEntity() })
                     store.edit { it.remove(legacyKey) }
                 }

@@ -9,5 +9,7 @@ import androidx.room.PrimaryKey
 data class BackupImportEntity(
     @PrimaryKey val archiveId: String,
     val roomsJson: String,
-    @ColumnInfo(defaultValue = "0") val completed: Boolean = false
+    @ColumnInfo(defaultValue = "0") val completed: Boolean = false,
+    /** Local project IDs in archive order. Null for imports made before v10. */
+    val projectIdsJson: String? = null
 )

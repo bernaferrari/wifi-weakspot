@@ -57,38 +57,11 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
         val target = floorplanTarget
         scope.launch {
             // Copy into private storage; the temporary picker grant need not survive a restart.
-            val path = withContext(Dispatchers.IO) {
-                try {
-                    val folder = File(context.filesDir, "survey_floorplans").apply { mkdirs() }
-                    val file = File(folder, "floorplan_${target}_${System.currentTimeMillis()}")
-                    try {
-                        context.contentResolver.openInputStream(uri)?.use { input ->
-                            file.outputStream().use { output ->
-                                val buffer = ByteArray(8192)
-                                var total = 0L
-                                while (true) {
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    total += read
-                                    require(total <= 20L * 1024 * 1024) { "Image too large" }
-                                    output.write(buffer, 0, read)
-                                }
-                            }
-                        } ?: error("Image unavailable")
-                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
-                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Image unreadable" }
-                        require(bounds.outWidth.toLong() * bounds.outHeight <= 100_000_000L) { "Image too large" }
-                        storeUpright(file, bounds.outMimeType)
-                        file.absolutePath
-                    } catch (error: Throwable) { file.delete(); throw error }
-                } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    null
+            floorplanPick.value = withContext(Dispatchers.IO) {
+                importFloorplan(File(context.filesDir, "survey_floorplans"), target) {
+                    context.contentResolver.openInputStream(uri)
                 }
             }
-            if (path != null) floorplanPick.value = FloorplanPick(target, path)
         }
     }
 
@@ -114,6 +87,7 @@ fun rememberAndroidPermissionLaunchers(): PermissionLaunchers {
             pickFloorplan = { target ->
                 floorplanTarget = target
                 runCatching { picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                    .onFailure { floorplanPick.value = FloorplanPick.Unreadable }
             },
             floorplanPick = floorplanPick,
             consumeFloorplanPick = { floorplanPick.value = null }
