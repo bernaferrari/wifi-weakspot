@@ -31,11 +31,13 @@ android {
 
     // src/main/kotlin is platform-free and shared with the web demo;
     // Android-only implementations live in src/androidMain/kotlin.
-    sourceSets.getByName("main") {
-        kotlin.directories.add("src/androidMain/kotlin")
-    }
-    sourceSets.getByName("androidTest") {
-        assets.directories.add("$projectDir/schemas")
+    sourceSets {
+        named("main").configure {
+            kotlin.directories.add("src/androidMain/kotlin")
+        }
+        named("androidTest").configure {
+            assets.directories.add("$projectDir/schemas")
+        }
     }
 
 }
